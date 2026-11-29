@@ -19,7 +19,7 @@ rex.bind("resize/=", "pane.balance")
 rex.bind("cmd+b", "pane.send_key", { key = "alt+b" })
 rex.bind("cmd+p", "pane.send_key", { key = "alt+p" })
 
-local vim_passthrough = { nvim = true, vim = true, vi = true }
+local vim_passthrough = { nvim = true, vim = true, vi = true, hx = true }
 local vim_keys = { left = "ctrl+h", down = "ctrl+j", up = "ctrl+k", right = "ctrl+l" }
 
 local function basename(s)
