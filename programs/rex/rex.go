@@ -16,8 +16,9 @@ import (
 var contents embed.FS
 
 const (
-	destDir   = "~/.config/rex/"
-	themeFile = "themes/shizuku"
+	destDir      = "~/.config/rex/"
+	themeFile    = "themes/shizuku"
+	settingsFile = "settings.lua"
 )
 
 type App struct{}
@@ -58,7 +59,7 @@ func (a *App) Sync(ctx *app.Context) error {
 	}
 
 	if !util.BinaryExists("rex") {
-		slog.Warn("rex is not on PATH; run 'rex config reload' and import the theme from Rex yourself")
+		slog.Warn("rex is not on PATH; run 'rex config reload', import the theme and run 'rex do ~/.config/rex/settings.lua' yourself")
 		return nil
 	}
 
@@ -75,12 +76,12 @@ func (a *App) Sync(ctx *app.Context) error {
 		return fmt.Errorf("failed to resolve rex config dir: %w", err)
 	}
 
-	importTheme(filepath.Join(dir, themeFile))
+	configureApps(filepath.Join(dir, themeFile), filepath.Join(dir, settingsFile))
 
 	return nil
 }
 
-func importTheme(path string) {
+func configureApps(theme, settings string) {
 	out, err := pkg.Run("", nil, "rex", "client", "ls", "--json")
 	if err != nil {
 		slog.Warn("failed to list rex clients", "error", err)
@@ -93,13 +94,16 @@ func importTheme(path string) {
 		return
 	}
 	if len(clients) == 0 {
-		slog.Warn("no Rex app is connected; open Rex and sync again to import the theme")
+		slog.Warn("no Rex app is connected; open Rex and sync again to apply the theme and settings")
 		return
 	}
 
 	for _, id := range clients {
-		if err := util.Run("", "rex", "-C", id, "do", "client.theme.import", "path="+path); err != nil {
+		if err := util.Run("", "rex", "-C", id, "do", "client.theme.import", "path="+theme); err != nil {
 			slog.Warn("failed to import rex theme; Rex needs Remote Control on (Settings > General)", "client", id, "error", err)
+		}
+		if err := util.Run("", "rex", "-C", id, "do", settings); err != nil {
+			slog.Warn("failed to apply rex settings", "client", id, "error", err)
 		}
 	}
 }

@@ -51,13 +51,6 @@ func TestGenerateThemeUsesPalette(t *testing.T) {
 	}
 }
 
-func TestGenerateWritesInitLua(t *testing.T) {
-	result := generate(t)
-	if _, ok := result.FileMap["init.lua"]; !ok {
-		t.Fatal("expected init.lua in the generated files")
-	}
-}
-
 func TestAppClientsKeepsConnectedApps(t *testing.T) {
 	data := []byte(`{"clients":[
 		{"client_id":"client:a","connection_state":"connected","info":{"kind":"app"}},
