@@ -1,0 +1,8 @@
+{
+  "sandbox": {
+    "excludedCommands": [
+      "task run -- sync",
+      "task run -- sync *"
+    ]
+  }
+}

@@ -38,6 +38,7 @@ import (
 	"github.com/eleonorayaya/shizuku/programs/notion"
 	"github.com/eleonorayaya/shizuku/programs/protonpass"
 	"github.com/eleonorayaya/shizuku/programs/protonvpn"
+	"github.com/eleonorayaya/shizuku/programs/rex"
 	"github.com/eleonorayaya/shizuku/programs/sfsymbols"
 	"github.com/eleonorayaya/shizuku/programs/sketchybar"
 	"github.com/eleonorayaya/shizuku/programs/terminal"
@@ -118,6 +119,7 @@ func main() {
 				jankyborders.New(),
 				kitty.New(kitty.Options{OpenURLWith: data.UtenaOpen()}),
 				notion.New(notion.Options{DisableClaudeMCP: true}),
+				rex.New(),
 				sfsymbols.New(),
 				sketchybar.New(sketchybar.Options{}),
 				terminalbrowser.New(),

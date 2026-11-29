@@ -20,7 +20,7 @@ const (
 	helixForkBranch = "steel-event-system"
 	helixForkDir    = "~/.local/src/helix"
 	steelURL        = "https://github.com/mattwparas/steel.git"
-	forestURL       = "https://github.com/Ra77a3l3-jar/forest.hx.git"
+	groveURL        = "https://github.com/ivoronin/grove.hx.git"
 )
 
 type Options struct {
@@ -89,7 +89,7 @@ func installSteel() error {
 		{forge, "pkg", "refresh"},
 		{"cargo", "xtask", "code-gen"},
 		{"cargo", "install", "--path", "helix-term", "--features", "steel,git", "--locked"},
-		{forge, "pkg", "install", "--git", forestURL},
+		{forge, "pkg", "install", "--git", groveURL, "--force"},
 	}
 	for n, step := range steps {
 		slog.Info("building helix with steel", "step", fmt.Sprintf("%d/%d", n+1, len(steps)), "command", strings.Join(step[:2], " "))
@@ -117,7 +117,11 @@ func (a *App) Generate(ctx *app.Context) (*app.GenerateResult, error) {
 		return nil, fmt.Errorf("failed to generate app files: %w", err)
 	}
 	if !a.opts.Steel {
-		delete(fileMap, "init.scm")
+		for name := range fileMap {
+			if strings.HasSuffix(name, ".scm") {
+				delete(fileMap, name)
+			}
+		}
 	}
 
 	return &app.GenerateResult{
