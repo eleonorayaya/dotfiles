@@ -77,6 +77,10 @@ func ClaudeOptions() claude.Options {
 			"~/.docker",
 			"~/.colima",
 		},
+		SandboxExcludedCommands: []string{
+			"shizuku sync",
+			"shizuku sync *",
+		},
 		AllowedBashCommands: []string{
 			"brew --prefix:*",
 			"npx nx:*",
