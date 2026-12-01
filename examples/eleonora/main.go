@@ -22,6 +22,7 @@ import (
 	"github.com/eleonorayaya/shizuku/programs/bat"
 	"github.com/eleonorayaya/shizuku/programs/buildkite"
 	"github.com/eleonorayaya/shizuku/programs/chrome"
+	"github.com/eleonorayaya/shizuku/programs/crush"
 	"github.com/eleonorayaya/shizuku/programs/datadog"
 	"github.com/eleonorayaya/shizuku/programs/desktoppr"
 	"github.com/eleonorayaya/shizuku/programs/dock"
@@ -111,6 +112,7 @@ func main() {
 			),
 			shizuku.WithPrograms(
 				aerospace.New(),
+				crush.New(crush.Options{}),
 				desktoppr.New(),
 				dock.New(),
 				fastfetch.New(),
@@ -159,6 +161,13 @@ func main() {
 				protonpass.New(),
 				protonvpn.New(),
 				vesktop.New(),
+				crush.New(crush.Options{
+					Provider: "vercel",
+					BaseURL:  "https://ai-gateway.vercel.sh/v1",
+					APIKey:   "$AI_GATEWAY_API_KEY",
+					Large:    "anthropic/claude-sonnet-5.5",
+					Small:    "anthropic/claude-haiku-4.5",
+				}),
 				notion.New(notion.Options{DisableClaudeMCP: false}),
 				sketchybar.New(sketchybar.Options{Badges: []string{"Proton Mail", "Vesktop"}}),
 			),
