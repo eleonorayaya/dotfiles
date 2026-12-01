@@ -113,7 +113,7 @@ func (a *App) Sync(ctx *app.Context, agents app.AgentContext) error {
 		return nil
 	}
 
-	if err := syncGlobalConfig(globalConfigPath, a.opts.GlobalConfig, slices.Sorted(maps.Keys(collectMcpServers(agents)))); err != nil {
+	if err := syncGlobalConfig(globalConfigPath, a.opts.GlobalConfig, collectUserMcpServers(agents), slices.Sorted(maps.Keys(collectMcpServers(agents)))); err != nil {
 		return fmt.Errorf("failed to sync global config: %w", err)
 	}
 
@@ -188,6 +188,14 @@ func collectMcpServers(agents app.AgentContext) map[string]map[string]any {
 	servers := map[string]map[string]any{}
 	for _, ac := range agents.AgentConfigs {
 		maps.Copy(servers, ac.McpServers)
+	}
+	return servers
+}
+
+func collectUserMcpServers(agents app.AgentContext) map[string]map[string]any {
+	servers := map[string]map[string]any{}
+	for _, ac := range agents.AgentConfigs {
+		maps.Copy(servers, ac.UserMcpServers)
 	}
 	return servers
 }

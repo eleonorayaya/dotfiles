@@ -32,8 +32,8 @@ import (
 	"github.com/eleonorayaya/shizuku/programs/glow"
 	"github.com/eleonorayaya/shizuku/programs/helix"
 	"github.com/eleonorayaya/shizuku/programs/jankyborders"
-	"github.com/eleonorayaya/shizuku/programs/k9s"
 	"github.com/eleonorayaya/shizuku/programs/kitty"
+	"github.com/eleonorayaya/shizuku/programs/kubernetes"
 	"github.com/eleonorayaya/shizuku/programs/lsd"
 	"github.com/eleonorayaya/shizuku/programs/mise"
 	"github.com/eleonorayaya/shizuku/programs/notion"
@@ -120,6 +120,7 @@ func main() {
 				helix.New(helix.Options{Steel: true}),
 				jankyborders.New(),
 				kitty.New(kitty.Options{OpenURLWith: data.UtenaOpen()}),
+				kubernetes.New(),
 				notion.New(notion.Options{DisableClaudeMCP: true}),
 				rex.New(),
 				sfsymbols.New(),
@@ -143,7 +144,6 @@ func main() {
 				buildkite.New(),
 				chrome.New(),
 				datadog.New(),
-				k9s.New(),
 				mise.New(),
 				sketchybar.New(sketchybar.Options{Badges: []string{"Mail", "Slack"}}),
 				utena.New(data.Utena("chrome-applescript")),
