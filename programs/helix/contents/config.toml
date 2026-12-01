@@ -17,6 +17,9 @@ select = "underline"
 render = true
 character = "▏"
 
+[editor.soft-wrap]
+enable = true
+
 [editor.lsp]
 display-inlay-hints = true
 
