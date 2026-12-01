@@ -61,6 +61,7 @@ type AgentConfig struct {
 	ShellInitScripts        []string
 	Bundles                 map[string]Bundle
 	McpServers              map[string]map[string]any
+	UserMcpServers          map[string]map[string]any
 }
 
 type AgentConfigProvider interface {
