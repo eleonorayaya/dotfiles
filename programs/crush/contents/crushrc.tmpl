@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+{{- if .Provider }}
+option default-providers false
+provider add {{ .Provider }} --type completions --base-url {{ .BaseURL }}{{ if .APIKey }} --api-key "{{ .APIKey }}"{{ end }} --discover-models true
+{{- if .Large }}
+
+model large {{ .Provider }}/{{ .Large }}
+{{- end }}
+{{- if .Small }}
+model small {{ .Provider }}/{{ .Small }}
+{{- end }}
+{{- end }}
