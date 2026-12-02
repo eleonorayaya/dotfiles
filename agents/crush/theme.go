@@ -105,11 +105,5 @@ func writeThemeFiles(outDir string, theme styles.Theme) (map[string]string, erro
 	}
 	files[themeFile] = themePath
 
-	configPath := filepath.Join(outDir, "crush", "crush.json")
-	if err := util.WriteJSONMap(configPath, activeThemeConfig()); err != nil {
-		return nil, fmt.Errorf("failed to write theme config: %w", err)
-	}
-	files["crush.json"] = configPath
-
 	return files, nil
 }
