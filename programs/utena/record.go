@@ -18,10 +18,7 @@ import (
 )
 
 const (
-	postgresLabel = "sh.shizuku.utena-postgres"
-	serverLabel   = "sh.shizuku.utena-server"
-
-	postgresPort = "5433"
+	serverLabel  = "sh.shizuku.utena-server"
 	serverListen = "127.0.0.1:7400"
 	databaseURL  = "postgres://utena@localhost:5433/utena?sslmode=disable"
 
@@ -114,20 +111,6 @@ func (a agent) plist() []byte {
 	return b.Bytes()
 }
 
-func postgresAgent(home, postgresPath string) agent {
-	return agent{
-		label: postgresLabel,
-		args: []string{
-			postgresPath,
-			"-D", filepath.Join(home, "utena", "record", "pg"),
-			"-p", postgresPort,
-			"-h", "localhost",
-			"-k", filepath.Join(home, "utena", "record"),
-		},
-		log: filepath.Join(home, "Library", "Logs", "utena-record-postgres.log"),
-	}
-}
-
 func utenaBinary(home string) string {
 	return filepath.Join(home, "go", "bin", "utena")
 }
@@ -153,24 +136,11 @@ func (a *App) syncRecordService() error {
 		return err
 	}
 
-	var agents []agent
-	if postgresPath, err := a.lookPath("postgres"); err != nil {
-		slog.Warn("postgres not found, skipping the utena record database agent", "error", err)
-	} else {
-		agents = append(agents, postgresAgent(home, postgresPath))
-	}
 	if _, err := os.Stat(utenaBinary(home)); err != nil {
 		slog.Warn("utena is not installed, skipping the utena record server agent", "path", utenaBinary(home))
-	} else {
-		agents = append(agents, serverAgent(home))
+		return nil
 	}
-
-	for _, ag := range agents {
-		if err := a.syncAgent(home, ag); err != nil {
-			return err
-		}
-	}
-	return nil
+	return a.syncAgent(home, serverAgent(home))
 }
 
 func (a *App) syncAgent(home string, ag agent) error {

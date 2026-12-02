@@ -63,7 +63,6 @@ func newFake(t *testing.T, opts Options) *fixture {
 	fake := &fakeLaunchctl{loadedLabels: map[string]bool{}}
 	a := New(opts)
 	a.launchctl = fake
-	a.lookPath = func(string) (string, error) { return "/opt/homebrew/bin/postgres", nil }
 	a.retryDelay = 0
 	return &fixture{app: a, fake: fake, home: home}
 }
@@ -89,25 +88,6 @@ func contains(t *testing.T, s string, wants ...string) {
 		if !strings.Contains(s, w) {
 			t.Errorf("plist missing %q:\n%s", w, s)
 		}
-	}
-}
-
-func TestPostgresPlist(t *testing.T) {
-	got := string(postgresAgent("/Users/me", "/opt/homebrew/bin/postgres").plist())
-	contains(t, got,
-		"<string>sh.shizuku.utena-postgres</string>",
-		"<string>/opt/homebrew/bin/postgres</string>",
-		"<string>-D</string>", "<string>/Users/me/utena/record/pg</string>",
-		"<string>-p</string>", "<string>5433</string>",
-		"<string>-h</string>", "<string>localhost</string>",
-		"<string>-k</string>", "<string>/Users/me/utena/record</string>",
-		"<key>KeepAlive</key>\n\t<true/>",
-		"<key>RunAtLoad</key>\n\t<true/>",
-		"<key>StandardOutPath</key>\n\t<string>/Users/me/Library/Logs/utena-record-postgres.log</string>",
-		"<key>StandardErrorPath</key>\n\t<string>/Users/me/Library/Logs/utena-record-postgres.log</string>",
-	)
-	if strings.Contains(got, "EnvironmentVariables") || strings.Contains(got, "~") {
-		t.Errorf("postgres plist has env or tilde:\n%s", got)
 	}
 }
 
@@ -143,10 +123,6 @@ func TestPlistEscapesXML(t *testing.T) {
 func TestSyncOptionOffTouchesNothing(t *testing.T) {
 	f := newFake(t, Options{})
 	f.installUtena(t)
-	f.app.lookPath = func(string) (string, error) {
-		t.Error("lookPath called with the option off")
-		return "", errors.New("unexpected")
-	}
 
 	if err := f.app.Sync(nil); err != nil {
 		t.Fatalf("Sync: %v", err)
@@ -160,7 +136,7 @@ func TestSyncOptionOffTouchesNothing(t *testing.T) {
 	}
 }
 
-func TestSyncFirstWritesAndBootstrapsBoth(t *testing.T) {
+func TestSyncFirstWritesAndBootstrapsTheServer(t *testing.T) {
 	f := newFake(t, Options{RecordService: true})
 	f.installUtena(t)
 
@@ -168,17 +144,16 @@ func TestSyncFirstWritesAndBootstrapsBoth(t *testing.T) {
 		t.Fatalf("Sync: %v", err)
 	}
 
-	want := []string{
-		"bootout sh.shizuku.utena-postgres", "bootstrap sh.shizuku.utena-postgres.plist",
-		"bootout sh.shizuku.utena-server", "bootstrap sh.shizuku.utena-server.plist",
-	}
+	want := []string{"bootout sh.shizuku.utena-server", "bootstrap sh.shizuku.utena-server.plist"}
 	if got := f.fake.mutating(); strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Errorf("calls = %v, want %v", got, want)
 	}
-	for _, label := range []string{postgresLabel, serverLabel} {
-		if _, err := os.Stat(f.plistPath(label)); err != nil {
-			t.Errorf("plist %s: %v", label, err)
-		}
+	if _, err := os.Stat(f.plistPath(serverLabel)); err != nil {
+		t.Errorf("plist: %v", err)
+	}
+	entries, err := os.ReadDir(filepath.Join(f.home, "Library", "LaunchAgents"))
+	if err != nil || len(entries) != 1 {
+		t.Errorf("LaunchAgents = %v, %v; want only the server plist", entries, err)
 	}
 }
 
@@ -206,18 +181,20 @@ func TestSyncChangedPlistIsReloaded(t *testing.T) {
 		t.Fatalf("Sync: %v", err)
 	}
 	f.fake.calls = nil
-	f.app.lookPath = func(string) (string, error) { return "/usr/local/bin/postgres", nil }
+	if err := os.WriteFile(f.plistPath(serverLabel), []byte("stale"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
 	if err := f.app.Sync(nil); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
 
-	want := "bootout sh.shizuku.utena-postgres|bootstrap sh.shizuku.utena-postgres.plist"
+	want := "bootout sh.shizuku.utena-server|bootstrap sh.shizuku.utena-server.plist"
 	if got := strings.Join(f.fake.mutating(), "|"); got != want {
 		t.Errorf("calls = %s, want %s", got, want)
 	}
-	data, err := os.ReadFile(f.plistPath(postgresLabel))
-	if err != nil || !strings.Contains(string(data), "/usr/local/bin/postgres") {
+	data, err := os.ReadFile(f.plistPath(serverLabel))
+	if err != nil || string(data) != string(serverAgent(f.home).plist()) {
 		t.Errorf("plist not rewritten: %v %s", err, data)
 	}
 }
@@ -241,23 +218,6 @@ func TestSyncUnloadedAgentIsBootstrappedAgain(t *testing.T) {
 	}
 }
 
-func TestSyncMissingPostgresWarnsAndGoesOn(t *testing.T) {
-	f := newFake(t, Options{RecordService: true})
-	f.installUtena(t)
-	f.app.lookPath = func(string) (string, error) { return "", errors.New("not found") }
-
-	if err := f.app.Sync(nil); err != nil {
-		t.Fatalf("Sync: %v", err)
-	}
-
-	if _, err := os.Stat(f.plistPath(postgresLabel)); !os.IsNotExist(err) {
-		t.Errorf("postgres plist written without postgres: %v", err)
-	}
-	if _, err := os.Stat(f.plistPath(serverLabel)); err != nil {
-		t.Errorf("server plist: %v", err)
-	}
-}
-
 func TestSyncMissingUtenaWarnsAndGoesOn(t *testing.T) {
 	f := newFake(t, Options{RecordService: true})
 
@@ -268,8 +228,8 @@ func TestSyncMissingUtenaWarnsAndGoesOn(t *testing.T) {
 	if _, err := os.Stat(f.plistPath(serverLabel)); !os.IsNotExist(err) {
 		t.Errorf("server plist written without utena: %v", err)
 	}
-	if _, err := os.Stat(f.plistPath(postgresLabel)); err != nil {
-		t.Errorf("postgres plist: %v", err)
+	if len(f.fake.calls) != 0 {
+		t.Errorf("launchctl calls = %v, want none", f.fake.calls)
 	}
 }
 
@@ -321,5 +281,26 @@ func TestRestartServer(t *testing.T) {
 				t.Errorf("calls = %v, want %v", got, want)
 			}
 		})
+	}
+}
+
+func TestNothingRefersToPostgresBeyondTheURL(t *testing.T) {
+	plist := strings.ReplaceAll(string(serverAgent("/Users/me").plist()), databaseURL, "")
+	for _, file := range []string{"record.go", "utena.go"} {
+		src, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		src2 := strings.ReplaceAll(string(src), "postgres://utena@localhost:5433/utena?sslmode=disable", "")
+		for _, bad := range []string{"postgres", "5433", "record/pg", "initdb", "createdb"} {
+			if strings.Contains(strings.ToLower(src2), bad) {
+				t.Errorf("%s refers to %q", file, bad)
+			}
+		}
+	}
+	for _, bad := range []string{"postgres", "5433", "record/pg"} {
+		if strings.Contains(strings.ToLower(plist), bad) {
+			t.Errorf("plist refers to %q", bad)
+		}
 	}
 }
