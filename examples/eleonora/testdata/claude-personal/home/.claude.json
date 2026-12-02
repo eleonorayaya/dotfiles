@@ -1,0 +1,41 @@
+{
+  "leftArrowOpensAgents": false,
+  "mcpServers": {
+    "bambuddy-local": {
+      "args": [
+        "--with",
+        "mcp==1.30.0",
+        "bambuddy-mcp@0.2.0"
+      ],
+      "command": "uvx",
+      "env": {
+        "BAMBUDDY_API_KEY": "${BAMBUDDY_API_KEY}",
+        "BAMBUDDY_URL": "${BAMBUDDY_URL}"
+      },
+      "type": "stdio"
+    },
+    "homeassistant": {
+      "headers": {
+        "Authorization": "Bearer ${HOMEASSISTANT_TOKEN}"
+      },
+      "type": "http",
+      "url": "https://homeassistant.home.tennyson.io/api/hass_mcp"
+    },
+    "kubernetes": {
+      "args": [
+        "--config",
+        "<HOME>/.config/kubernetes-mcp-server/config.toml"
+      ],
+      "command": "kubernetes-mcp-server",
+      "type": "stdio"
+    },
+    "zoo": {
+      "args": [
+        "zoo-mcp"
+      ],
+      "command": "uvx",
+      "type": "stdio"
+    }
+  },
+  "prStatusFooterEnabled": false
+}

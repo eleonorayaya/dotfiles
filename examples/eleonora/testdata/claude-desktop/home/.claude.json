@@ -1,0 +1,14 @@
+{
+  "leftArrowOpensAgents": false,
+  "mcpServers": {
+    "kubernetes": {
+      "args": [
+        "--config",
+        "<HOME>/.config/kubernetes-mcp-server/config.toml"
+      ],
+      "command": "kubernetes-mcp-server",
+      "type": "stdio"
+    }
+  },
+  "prStatusFooterEnabled": false
+}

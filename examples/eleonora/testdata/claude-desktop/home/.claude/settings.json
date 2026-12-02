@@ -1,0 +1,198 @@
+{
+  "advisorModel": "opus",
+  "disabledMcpjsonServers": [
+    "notion"
+  ],
+  "enabledPlugins": {
+    "better-claude@eleonorayaya-claude-code": true,
+    "bubbletea-tui@eleonorayaya-claude-code": false,
+    "git-workflows@eleonorayaya-claude-code": true,
+    "gopls-lsp@claude-plugins-official": false,
+    "pill-footer@eleonorayaya-claude-code": true,
+    "rust-analyzer-lsp@claude-plugins-official": false,
+    "terminal-browser@terminal-browser": true,
+    "typescript-lsp@claude-plugins-official": false
+  },
+  "env": {
+    "CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING": "1",
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
+    "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1",
+    "JEST_WATCHMAN": "false"
+  },
+  "extraKnownMarketplaces": {
+    "claude-plugins-official": {
+      "source": {
+        "repo": "anthropics/claude-plugins-official",
+        "source": "github"
+      }
+    },
+    "eleonorayaya-claude-code": {
+      "source": {
+        "repo": "eleonorayaya/claude-plugins",
+        "source": "github"
+      }
+    },
+    "terminal-browser": {
+      "source": {
+        "repo": "zenbu-labs/terminal-browser",
+        "source": "github"
+      }
+    }
+  },
+  "hooks": {},
+  "permissions": {
+    "allow": [
+      "Bash(brew --prefix:*)",
+      "Bash(npx nx:*)",
+      "Bash(go build:*)",
+      "Bash(go vet:*)",
+      "Bash(go mod tidy:*)",
+      "Bash(task:*)",
+      "Bash(npm install)",
+      "Bash(git --version:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git stash:*)",
+      "Bash(git grep:*)",
+      "Bash(git ls-remote:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh pr list:*)",
+      "Bash(gh pr checks:*)",
+      "Bash(gh run view:*)",
+      "Bash(gh run list:*)",
+      "Bash(gh run watch:*)",
+      "mcp__ide__getDiagnostics",
+      "Read(//tmp/**)",
+      "Edit(//tmp/**)"
+    ],
+    "defaultMode": "auto",
+    "deny": [
+      "Bash(aws)",
+      "Bash(aws:*)"
+    ]
+  },
+  "pluginConfigs": {
+    "pill-footer@eleonorayaya-claude-code": {
+      "options": {
+        "emptyHeartColor": "#eebccc",
+        "heartColor": "#c8306a",
+        "modelText": "#5a2a3a",
+        "reportCommand": "tuios agent-statusline claude-code --integration 1 --turn-end",
+        "separatorColor": "#a07a80"
+      }
+    }
+  },
+  "sandbox": {
+    "autoAllowBashIfSandboxed": true,
+    "enableWeakerNetworkIsolation": true,
+    "enabled": true,
+    "excludedCommands": [
+      "shizuku sync",
+      "shizuku sync *",
+      "git add *",
+      "git commit *",
+      "git fetch *",
+      "git pull *",
+      "git push *",
+      "git ls-remote *"
+    ],
+    "filesystem": {
+      "allowRead": [
+        "~/go/pkg"
+      ],
+      "allowWrite": [
+        "~/.claude/plugins/cache",
+        "/tmp",
+        "/private/tmp",
+        "/dev/ptmx",
+        "/dev/ttys*",
+        "~/.docker",
+        "~/.colima",
+        "~/.cache/go-build",
+        "~/.config/go",
+        "~/.local/share/go",
+        "~/go",
+        "~/.cache/golangci-lint",
+        "~/Library/Caches/go-build",
+        "~/Library/Caches/golangci-lint",
+        "~/.task",
+        "~/.cargo",
+        "~/.rustup",
+        "~/Library/Caches/cargo",
+        "~/.npm",
+        "~/.node-gyp",
+        "~/.cache/node-gyp",
+        "~/.cache/npm",
+        "~/.cache/node",
+        "~/.cache/yarn",
+        "~/.cache/node/corepack",
+        "~/.config/npm",
+        "~/.config/configstore",
+        "~/.config/yarn",
+        "~/.config/pnpm",
+        "~/.pnpm-state",
+        "~/.pnpm-store",
+        "~/.yarn",
+        "~/.yarnrc",
+        "~/.yarnrc.yml",
+        "~/.local/share/pnpm",
+        "~/.local/state/pnpm",
+        "~/Library/Caches/npm",
+        "~/Library/Caches/Yarn",
+        "~/Library/Caches/node/corepack",
+        "~/Library/Caches/pnpm",
+        "~/Library/Preferences/pnpm",
+        "~/Library/pnpm",
+        "~/Library/Caches/ms-playwright",
+        "~/Library/Caches/Cypress",
+        "~/.cache/puppeteer",
+        "~/.config/gh",
+        "~/.cache/gh",
+        "~/.local/share/gh",
+        "~/.local/state/gh",
+        "~/.cache/helix/"
+      ]
+    },
+    "network": {
+      "allowAllUnixSockets": true,
+      "allowLocalBinding": true,
+      "allowedDomains": [
+        "api.anthropic.com",
+        "code.claude.com",
+        "formulae.brew.sh",
+        "versions.backstage.io",
+        "index.crates.io",
+        "static.crates.io",
+        "static.rust-lang.org",
+        "crates.io",
+        "docs.rs",
+        "registry.npmjs.org",
+        "registry.yarnpkg.com",
+        "repo.yarnpkg.com",
+        "codeload.github.com",
+        "api.github.com",
+        "docs.github.com",
+        "github.com",
+        "raw.githubusercontent.com",
+        "releases.hashicorp.com"
+      ]
+    }
+  },
+  "skillOverrides": {
+    "anthropic-skills:artifact-emulator": "off",
+    "anthropic-skills:built-in-browser": "off",
+    "anthropic-skills:chrome-browser": "off",
+    "anthropic-skills:computer-use": "off",
+    "anthropic-skills:deep-research": "off",
+    "anthropic-skills:docs": "off",
+    "anthropic-skills:docx": "off",
+    "anthropic-skills:google-workspace": "off",
+    "anthropic-skills:import-memory": "off",
+    "anthropic-skills:morning": "off",
+    "anthropic-skills:pdf": "off",
+    "anthropic-skills:pptx": "off",
+    "anthropic-skills:xlsx": "off"
+  },
+  "theme": "custom:shizuku"
+}
