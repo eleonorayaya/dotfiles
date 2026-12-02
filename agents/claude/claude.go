@@ -6,7 +6,6 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
-	"slices"
 
 	"github.com/eleonorayaya/shizuku/app"
 	"github.com/eleonorayaya/shizuku/styles"
@@ -36,6 +35,7 @@ type Options struct {
 	AdvisorModel              string
 	SkillOverrides            map[string]string
 	GlobalConfig              map[string]any
+	UserMcpServers            map[string]map[string]any
 	ClaudeMD                  string
 	Remote                    bool
 }
@@ -113,7 +113,7 @@ func (a *App) Sync(ctx *app.Context, agents app.AgentContext) error {
 		return nil
 	}
 
-	if err := syncGlobalConfig(globalConfigPath, a.opts.GlobalConfig, collectUserMcpServers(agents), slices.Sorted(maps.Keys(collectMcpServers(agents)))); err != nil {
+	if err := syncGlobalConfig(globalConfigPath, a.opts.GlobalConfig, a.collectUserMcpServers(agents)); err != nil {
 		return fmt.Errorf("failed to sync global config: %w", err)
 	}
 
@@ -176,42 +176,13 @@ func (a *App) collectPlugins(agents app.AgentContext) []string {
 	return dedupeStrings(sources...)
 }
 
-func collectBundles(agents app.AgentContext) map[string]app.Bundle {
-	bundles := map[string]app.Bundle{}
-	for _, ac := range agents.AgentConfigs {
-		maps.Copy(bundles, ac.Bundles)
-	}
-	return bundles
-}
-
-func collectMcpServers(agents app.AgentContext) map[string]map[string]any {
+func (a *App) collectUserMcpServers(agents app.AgentContext) map[string]map[string]any {
 	servers := map[string]map[string]any{}
-	for _, ac := range agents.AgentConfigs {
-		maps.Copy(servers, ac.McpServers)
-	}
-	return servers
-}
-
-func collectUserMcpServers(agents app.AgentContext) map[string]map[string]any {
-	servers := map[string]map[string]any{}
+	maps.Copy(servers, a.opts.UserMcpServers)
 	for _, ac := range agents.AgentConfigs {
 		maps.Copy(servers, ac.UserMcpServers)
 	}
 	return servers
-}
-
-func (a *App) collectBundledPlugins(agents app.AgentContext) []string {
-	alwaysOn := a.alwaysOnPluginIDs()
-	bundles := collectBundles(agents)
-	var bundled []string
-	for _, name := range slices.Sorted(maps.Keys(bundles)) {
-		for _, p := range bundles[name].Plugins {
-			if !slices.Contains(alwaysOn, p) {
-				bundled = append(bundled, p)
-			}
-		}
-	}
-	return dedupeStrings(bundled)
 }
 
 func (a *App) collectAllowedCommands(agents app.AgentContext) []string {
@@ -416,9 +387,6 @@ func (a *App) mergeSettings(outDir string, theme styles.Theme, agents app.AgentC
 
 	for _, plugin := range a.collectPlugins(agents) {
 		plugins[plugin] = true
-	}
-	for _, plugin := range a.collectBundledPlugins(agents) {
-		plugins[plugin] = false
 	}
 	settings["enabledPlugins"] = plugins
 

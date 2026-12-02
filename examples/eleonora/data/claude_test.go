@@ -6,13 +6,9 @@ import (
 	"testing"
 )
 
-func TestCoderClaudeOptionsRegisterBundleMarketplaces(t *testing.T) {
+func TestCoderClaudeOptionsRegisterAlwaysOnMarketplaces(t *testing.T) {
 	opts := CoderClaudeOptions()
-	plugins := append([]string{}, opts.AlwaysOnPlugins...)
-	for _, b := range Bundles() {
-		plugins = append(plugins, b.Plugins...)
-	}
-	for _, p := range plugins {
+	for _, p := range opts.AlwaysOnPlugins {
 		_, marketplace, ok := strings.Cut(p, "@")
 		if !ok {
 			t.Fatalf("plugin %q has no marketplace", p)
@@ -20,6 +16,20 @@ func TestCoderClaudeOptionsRegisterBundleMarketplaces(t *testing.T) {
 		if _, ok := opts.Marketplaces[marketplace]; !ok {
 			t.Errorf("marketplace %q for %s is not registered", marketplace, p)
 		}
+	}
+}
+
+func TestClaudeOptionsCarryUserMcpServers(t *testing.T) {
+	for _, name := range []string{"homeassistant", "zoo", "bambuddy-local"} {
+		if _, ok := ClaudeOptions().UserMcpServers[name]; !ok {
+			t.Errorf("laptop options missing MCP server %q", name)
+		}
+		if _, ok := PersonalClaudeOptions().UserMcpServers[name]; !ok {
+			t.Errorf("personal options missing MCP server %q", name)
+		}
+	}
+	if len(CoderClaudeOptions().UserMcpServers) != 0 {
+		t.Error("coder options should carry no MCP servers")
 	}
 }
 

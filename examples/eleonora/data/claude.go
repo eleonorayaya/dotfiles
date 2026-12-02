@@ -2,7 +2,6 @@ package data
 
 import (
 	_ "embed"
-	"maps"
 	"slices"
 	"strings"
 
@@ -28,10 +27,7 @@ func CoderClaudeOptions() claude.Options {
 	opts.AllowedBashCommands = slices.DeleteFunc(slices.Clone(opts.AllowedBashCommands), func(c string) bool {
 		return strings.HasPrefix(c, "brew ")
 	})
-	opts.Marketplaces = maps.Clone(opts.Marketplaces)
-	maps.Copy(opts.Marketplaces, map[string]app.Marketplace{
-		"claude-plugins-official": {Repo: "anthropics/claude-plugins-official"},
-	})
+	opts.UserMcpServers = nil
 	return opts
 }
 
@@ -44,6 +40,7 @@ func ClaudeOptions() claude.Options {
 		AlwaysOnPlugins: []string{
 			"better-claude@eleonorayaya-claude-code",
 			"git-workflows@eleonorayaya-claude-code",
+			"bubbletea-tui@eleonorayaya-claude-code",
 		},
 		Mods: []app.Mod{
 			claude.PillFooter(claude.PillFooterOptions{
@@ -60,6 +57,7 @@ func ClaudeOptions() claude.Options {
 			"leftArrowOpensAgents":  false,
 			"prStatusFooterEnabled": false,
 		},
+		UserMcpServers:   McpServers(),
 		RemoveStatusLine: true,
 		SandboxAllowedDomains: []string{
 			"api.anthropic.com",

@@ -1,22 +1,5 @@
 package data
 
-import "github.com/eleonorayaya/shizuku/app"
-
-func Bundles() map[string]app.Bundle {
-	return map[string]app.Bundle{
-		"go": {Plugins: []string{
-			"gopls-lsp@claude-plugins-official",
-			"bubbletea-tui@eleonorayaya-claude-code",
-		}},
-		"web":     {Plugins: []string{"typescript-lsp@claude-plugins-official"}},
-		"rust":    {Plugins: []string{"rust-analyzer-lsp@claude-plugins-official"}},
-		"lua":     {Plugins: []string{"lua-lsp@claude-plugins-official"}},
-		"swift":   {Plugins: []string{"swift-lsp@claude-plugins-official"}},
-		"homelab": {McpServers: []string{"homeassistant"}},
-		"cad":     {McpServers: []string{"zoo", "bambuddy-local"}},
-	}
-}
-
 func McpServers() map[string]map[string]any {
 	return map[string]map[string]any{
 		"homeassistant": {

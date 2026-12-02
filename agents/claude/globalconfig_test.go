@@ -37,7 +37,7 @@ func TestSyncGlobalConfigMergesValuesKeepingOtherKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := syncGlobalConfig(path, map[string]any{"leftArrowOpensAgents": false}, nil, nil); err != nil {
+	if err := syncGlobalConfig(path, map[string]any{"leftArrowOpensAgents": false}, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -54,46 +54,16 @@ func TestSyncGlobalConfigMergesValuesKeepingOtherKeys(t *testing.T) {
 	assertPerm0600(t, path)
 }
 
-func TestSyncGlobalConfigRemovesMcpServers(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "claude.json")
-	seed := `{"numStartups": 3, "mcpServers": {"homeassistant": {"type": "http"}, "zoo": {"type": "stdio"}, "keep": {"type": "stdio"}}}`
-	if err := os.WriteFile(path, []byte(seed), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	if err := syncGlobalConfig(path, nil, nil, []string{"homeassistant", "zoo", "absent"}); err != nil {
-		t.Fatal(err)
-	}
-
-	cfg, err := util.ReadJSONMap(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	servers, _ := cfg["mcpServers"].(map[string]any)
-	if _, ok := servers["homeassistant"]; ok {
-		t.Errorf("expected homeassistant removed, got %v", servers)
-	}
-	if _, ok := servers["zoo"]; ok {
-		t.Errorf("expected zoo removed, got %v", servers)
-	}
-	if _, ok := servers["keep"]; !ok {
-		t.Errorf("expected keep kept, got %v", servers)
-	}
-	if cfg["numStartups"] != float64(3) {
-		t.Errorf("expected other keys kept, got %v", cfg["numStartups"])
-	}
-	assertPerm0600(t, path)
-}
-
 func TestSyncGlobalConfigAppliesBothChangesInOneWrite(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "claude.json")
-	seed := `{"numStartups": 3, "leftArrowOpensAgents": true, "mcpServers": {"zoo": {"type": "stdio"}, "keep": {"type": "stdio"}}}`
+	seed := `{"numStartups": 3, "leftArrowOpensAgents": true, "mcpServers": {"keep": {"type": "stdio"}}}`
 	if err := os.WriteFile(path, []byte(seed), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	renames := countingRename(t)
+	add := map[string]map[string]any{"zoo": {"type": "stdio"}}
 
-	if err := syncGlobalConfig(path, map[string]any{"leftArrowOpensAgents": false}, nil, []string{"zoo"}); err != nil {
+	if err := syncGlobalConfig(path, map[string]any{"leftArrowOpensAgents": false}, add); err != nil {
 		t.Fatal(err)
 	}
 
@@ -108,14 +78,11 @@ func TestSyncGlobalConfigAppliesBothChangesInOneWrite(t *testing.T) {
 		t.Errorf("expected leftArrowOpensAgents false, got %v", cfg["leftArrowOpensAgents"])
 	}
 	servers, _ := cfg["mcpServers"].(map[string]any)
-	if _, ok := servers["zoo"]; ok {
-		t.Errorf("expected zoo removed, got %v", servers)
+	if _, ok := servers["zoo"]; !ok {
+		t.Errorf("expected zoo added, got %v", servers)
 	}
 	if _, ok := servers["keep"]; !ok {
 		t.Errorf("expected keep kept, got %v", servers)
-	}
-	if cfg["numStartups"] != float64(3) {
-		t.Errorf("expected other keys kept, got %v", cfg["numStartups"])
 	}
 	assertPerm0600(t, path)
 }
@@ -124,14 +91,11 @@ func TestSyncGlobalConfigLeavesUnchangedFileAlone(t *testing.T) {
 	cases := map[string]struct {
 		seed   string
 		values map[string]any
-		names  []string
+		add    map[string]map[string]any
 	}{
-		"value already set":      {seed: `{"leftArrowOpensAgents":false}`, values: map[string]any{"leftArrowOpensAgents": false}},
-		"no server match":        {seed: `{"mcpServers":{"keep":{}}}`, names: []string{"zoo"}},
-		"no mcpServers":          {seed: `{"numStartups":3}`, names: []string{"zoo"}},
-		"empty names":            {seed: `{"mcpServers":{"zoo":{}}}`, names: nil},
-		"nothing to do":          {seed: `{"mcpServers":{"zoo":{}}}`},
-		"value set and no match": {seed: `{"a":1,"mcpServers":{"keep":{}}}`, values: map[string]any{"a": float64(1)}, names: []string{"zoo"}},
+		"value already set":  {seed: `{"leftArrowOpensAgents":false}`, values: map[string]any{"leftArrowOpensAgents": false}},
+		"server already set": {seed: `{"mcpServers":{"zoo":{"type":"stdio"}}}`, add: map[string]map[string]any{"zoo": {"type": "stdio"}}},
+		"nothing to do":      {seed: `{"mcpServers":{"zoo":{}}}`},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -141,7 +105,7 @@ func TestSyncGlobalConfigLeavesUnchangedFileAlone(t *testing.T) {
 			}
 			renames := countingRename(t)
 
-			if err := syncGlobalConfig(path, tc.values, nil, tc.names); err != nil {
+			if err := syncGlobalConfig(path, tc.values, tc.add); err != nil {
 				t.Fatal(err)
 			}
 
@@ -160,32 +124,21 @@ func TestSyncGlobalConfigLeavesUnchangedFileAlone(t *testing.T) {
 }
 
 func TestSyncGlobalConfigMissingFile(t *testing.T) {
-	cases := map[string]struct {
-		values map[string]any
-		names  []string
-	}{
-		"nothing to do":     {},
-		"servers to remove": {names: []string{"zoo"}},
+	path := filepath.Join(t.TempDir(), "claude.json")
+
+	if err := syncGlobalConfig(path, nil, nil); err != nil {
+		t.Fatal(err)
 	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), "claude.json")
 
-			if err := syncGlobalConfig(path, tc.values, nil, tc.names); err != nil {
-				t.Fatal(err)
-			}
-
-			if _, err := os.Stat(path); !os.IsNotExist(err) {
-				t.Errorf("expected no file created, got %v", err)
-			}
-		})
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Errorf("expected no file created, got %v", err)
 	}
 }
 
 func TestSyncGlobalConfigMissingFileWithValuesCreatesIt(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "claude.json")
 
-	if err := syncGlobalConfig(path, map[string]any{"leftArrowOpensAgents": false}, nil, []string{"zoo"}); err != nil {
+	if err := syncGlobalConfig(path, map[string]any{"leftArrowOpensAgents": false}, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -211,7 +164,7 @@ func TestSyncGlobalConfigAddsMcpServers(t *testing.T) {
 		"kubernetes": {"type": "stdio", "command": "kubernetes-mcp-server", "args": []string{"--config", "/c.toml"}},
 	}
 
-	if err := syncGlobalConfig(path, nil, add, []string{"kubernetes"}); err != nil {
+	if err := syncGlobalConfig(path, nil, add); err != nil {
 		t.Fatal(err)
 	}
 
@@ -229,7 +182,7 @@ func TestSyncGlobalConfigAddsMcpServers(t *testing.T) {
 	}
 
 	renames := countingRename(t)
-	if err := syncGlobalConfig(path, nil, add, nil); err != nil {
+	if err := syncGlobalConfig(path, nil, add); err != nil {
 		t.Fatal(err)
 	}
 	if *renames != 0 {

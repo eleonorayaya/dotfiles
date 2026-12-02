@@ -59,8 +59,6 @@ type AgentConfig struct {
 	Hooks                   []Hook
 	BashCommandPrefix       string
 	ShellInitScripts        []string
-	Bundles                 map[string]Bundle
-	McpServers              map[string]map[string]any
 	UserMcpServers          map[string]map[string]any
 }
 

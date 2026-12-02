@@ -13,8 +13,8 @@ const globalConfigPath = "~/.claude.json"
 
 var renameFile = os.Rename
 
-func syncGlobalConfig(path string, values map[string]any, addServers map[string]map[string]any, removeServers []string) error {
-	if len(values) == 0 && len(addServers) == 0 && len(removeServers) == 0 {
+func syncGlobalConfig(path string, values map[string]any, addServers map[string]map[string]any) error {
+	if len(values) == 0 && len(addServers) == 0 {
 		return nil
 	}
 
@@ -43,15 +43,6 @@ func syncGlobalConfig(path string, values map[string]any, addServers map[string]
 		}
 		if !reflect.DeepEqual(servers[name], normalized) {
 			servers[name] = normalized
-			changed = true
-		}
-	}
-	for _, name := range removeServers {
-		if _, ok := addServers[name]; ok {
-			continue
-		}
-		if _, ok := servers[name]; ok {
-			delete(servers, name)
 			changed = true
 		}
 	}
