@@ -4,9 +4,11 @@ import (
 	"embed"
 	"fmt"
 	"maps"
+	"path/filepath"
 
 	"github.com/eleonorayaya/shizuku/app"
 	"github.com/eleonorayaya/shizuku/pkg"
+	"github.com/eleonorayaya/shizuku/util"
 )
 
 //go:embed all:contents
@@ -54,13 +56,21 @@ func (a *App) Generate(ctx *app.Context) (*app.GenerateResult, error) {
 		return nil, fmt.Errorf("failed to generate app files: %w", err)
 	}
 
+	config := permissionsConfig()
 	if ctx.Styles.Theme.Name != "" {
 		themeFiles, err := writeThemeFiles(ctx.OutDir, ctx.Styles.Theme)
 		if err != nil {
 			return nil, fmt.Errorf("failed to generate theme: %w", err)
 		}
 		maps.Copy(fileMap, themeFiles)
+		maps.Copy(config, activeThemeConfig())
 	}
+
+	configPath := filepath.Join(ctx.OutDir, "crush", "crush.json")
+	if err := util.WriteJSONMap(configPath, config); err != nil {
+		return nil, fmt.Errorf("failed to write crush config: %w", err)
+	}
+	fileMap["crush.json"] = configPath
 
 	return &app.GenerateResult{
 		FileMap: fileMap,
