@@ -37,6 +37,7 @@ import (
 	"github.com/eleonorayaya/shizuku/programs/lsd"
 	"github.com/eleonorayaya/shizuku/programs/mise"
 	"github.com/eleonorayaya/shizuku/programs/notion"
+	"github.com/eleonorayaya/shizuku/programs/postgres"
 	"github.com/eleonorayaya/shizuku/programs/protonpass"
 	"github.com/eleonorayaya/shizuku/programs/protonvpn"
 	"github.com/eleonorayaya/shizuku/programs/rex"
@@ -144,7 +145,9 @@ func main() {
 				chrome.New(),
 				datadog.New(),
 				mise.New(),
+				postgres.New(),
 				sketchybar.New(sketchybar.Options{Badges: []string{"Mail", "Slack"}}),
+				utena.New(utena.Options{RecordService: true}),
 			),
 		),
 		shizuku.WithProfile("personal",
