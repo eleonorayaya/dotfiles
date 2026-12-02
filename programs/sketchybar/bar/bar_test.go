@@ -2,11 +2,8 @@ package bar
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"net"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -290,128 +287,6 @@ func TestParseCPU(t *testing.T) {
 	}
 	if got, _ := parseCPU("500\n", 2); got != 100 {
 		t.Fatalf("parseCPU should cap at 100, got %v", got)
-	}
-}
-
-func TestPickActiveSession(t *testing.T) {
-	now := time.Now()
-	sessions := []utenaSession{
-		{Name: "old", IsAttached: true, LastUsedAt: now.Add(-time.Hour)},
-		{Name: "detached", IsAttached: false, LastUsedAt: now},
-		{Name: "new", IsAttached: true, LastUsedAt: now.Add(-time.Minute)},
-	}
-	if got := pickActiveSession(sessions); got != "new" {
-		t.Fatalf("pickActiveSession = %q, want new", got)
-	}
-	if got := pickActiveSession(nil); got != "" {
-		t.Fatalf("pickActiveSession(nil) = %q", got)
-	}
-}
-
-func TestUtenaStream(t *testing.T) {
-	var mu sync.Mutex
-	active := "new-bg"
-	activations := make(chan struct{})
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/sessions":
-			mu.Lock()
-			name := active
-			mu.Unlock()
-			json.NewEncoder(w).Encode(map[string]any{"sessions": []map[string]any{
-				{"name": name, "is_attached": true, "last_used_at": "2026-10-13T19:31:33.050163-07:00"},
-			}})
-		case "/mux/activations/next":
-			select {
-			case <-activations:
-			case <-r.Context().Done():
-			}
-			w.WriteHeader(http.StatusNoContent)
-		}
-	}))
-	defer srv.Close()
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	updates := make(chan Update, 4)
-	u := NewUtena(srv.URL, Colors{})
-	u.settle = 10 * time.Millisecond
-	go u.Stream(ctx, updates)
-
-	for _, want := range []string{"new-bg", "sayo"} {
-		select {
-		case u := <-updates:
-			b := &Batch{}
-			u(b)
-			if !slices.Contains(b.Args(), "label="+sparkleFrame(want)) || !slices.Contains(b.Args(), "drawing=on") {
-				t.Fatalf("unexpected utena update: %v", b.Args())
-			}
-		case <-time.After(2 * time.Second):
-			t.Fatal("timed out waiting for utena update")
-		}
-		mu.Lock()
-		active = "sayo"
-		mu.Unlock()
-		activations <- struct{}{}
-	}
-}
-
-func TestUtenaRefreshesWithoutActivation(t *testing.T) {
-	var mu sync.Mutex
-	attached := true
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/sessions":
-			mu.Lock()
-			isAttached := attached
-			mu.Unlock()
-			json.NewEncoder(w).Encode(map[string]any{"sessions": []map[string]any{
-				{"name": "new-bg", "is_attached": isAttached, "last_used_at": "2026-10-13T19:31:33.050163-07:00"},
-			}})
-		case "/mux/activations/next":
-			<-r.Context().Done()
-		}
-	}))
-	defer srv.Close()
-
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	updates := make(chan Update, 4)
-	u := NewUtena(srv.URL, Colors{})
-	u.pollWindow, u.settle = 50*time.Millisecond, time.Millisecond
-	go u.Stream(ctx, updates)
-
-	<-updates
-	mu.Lock()
-	attached = false
-	mu.Unlock()
-	select {
-	case up := <-updates:
-		b := &Batch{}
-		up(b)
-		if !slices.Contains(b.Args(), "drawing=off") {
-			t.Fatalf("detach should hide the item: %v", b.Args())
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("detach was not picked up by the poll window")
-	}
-}
-
-func TestUtenaHiddenWhenDown(t *testing.T) {
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	updates := make(chan Update, 1)
-	go NewUtena("http://127.0.0.1:1", Colors{}).Stream(ctx, updates)
-
-	select {
-	case u := <-updates:
-		b := &Batch{}
-		u(b)
-		if !slices.Contains(b.Args(), "drawing=off") {
-			t.Fatalf("expected hidden utena item: %v", b.Args())
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("timed out waiting for utena update")
 	}
 }
 
@@ -777,32 +652,6 @@ func TestBottomPlacementCentersInWindowGap(t *testing.T) {
 	}
 }
 
-func TestSessionChips(t *testing.T) {
-	sessions := []utenaSession{
-		{ID: 5, Name: "sayo", Status: "active", ClaudeSessions: []claudeAgent{{ID: 1, Status: "ready_for_review"}}},
-		{ID: 3, Name: "new-bg", Status: "active", IsAttached: true, ClaudeSessions: []claudeAgent{{ID: 2, Status: "working"}, {ID: 3, Status: "idle"}}},
-		{ID: 4, Name: "old", Status: "archived"},
-	}
-	chips := sessionChips(liveSessions(sessions))
-	if len(chips) != 2 || chips[0].label() != "new-bg ●○" || !chips[0].attached || chips[1].label() != "sayo ✦" || !chips[1].wantsYou {
-		t.Fatalf("unexpected chips: %+v", chips)
-	}
-}
-
-func TestSessionsTrackFinishedAgents(t *testing.T) {
-	shelf := &Shelf{}
-	s := NewSessions("http://unused", Colors{}, shelf)
-	s.trackAgents([]utenaSession{{Status: "active", ClaudeSessions: []claudeAgent{{ID: 1, Status: "working"}}}})
-	if _, finished := shelf.snapshot(); !finished.IsZero() {
-		t.Fatal("nothing has finished yet")
-	}
-	s.trackAgents([]utenaSession{{Status: "active", ClaudeSessions: []claudeAgent{{ID: 1, Status: "ready_for_review"}, {ID: 2, Status: "needs_attention"}}}})
-	needsYou, finished := shelf.snapshot()
-	if finished.IsZero() || !needsYou {
-		t.Fatalf("expected a finished agent and one needing attention: %v %v", needsYou, finished)
-	}
-}
-
 func TestRenderTiles(t *testing.T) {
 	spaces := []aerospaceWorkspace{{Workspace: "1", Display: 1}, {Workspace: "2", Display: 1, Visible: true}, {Workspace: "9", Display: 1}}
 	windows := []aerospaceWindow{{Workspace: "1", AppName: "Finder"}, {Workspace: "1", AppName: "Finder"}, {Workspace: "2", AppName: "kitty"}}
@@ -832,18 +681,6 @@ func TestPetFramesRender(t *testing.T) {
 	}
 }
 
-func TestSessionChipResetsTextAfterDetach(t *testing.T) {
-	c := Colors{Text: "T", HotText: "W", Hot: "H"}
-	b := &Batch{}
-	renderSessions(b, c, []sessionChip{{id: 1, name: "new-bg"}}, -1)
-	if !containsSeq(b.Args(), P("label.color", "T")) {
-		t.Fatalf("detached chip should use normal text color: %v", b.Args())
-	}
-	if len(sessionChips(liveSessions([]utenaSession{{ID: 1, Name: "notion-app", Status: "broken"}}))) != 0 {
-		t.Fatal("broken sessions should not show")
-	}
-}
-
 func TestTopPlacementCentersInWindowGap(t *testing.T) {
 	if p := topPlacement(Config{TopGap: 64}); p.YOffset != 12 || p.Position != "top" {
 		t.Fatalf("unexpected top placement: %+v", p)
@@ -859,65 +696,10 @@ func TestWritePetFrames(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"awake", "blink", "sleep", "wave", "walk1r", "walk2r", "walk1l", "walk2l"} {
+	for _, name := range []string{"awake", "blink", "sleep", "walk1r", "walk2r", "walk1l", "walk2l"} {
 		if _, err := os.Stat(paths[name]); err != nil {
 			t.Errorf("missing frame %s: %v", name, err)
 		}
-	}
-}
-
-func TestSessionChipsTruncateAndOverflow(t *testing.T) {
-	var sessions []utenaSession
-	for i := range sessionSlots + 3 {
-		sessions = append(sessions, utenaSession{ID: uint(i + 1), Name: "homeassistant-notifications", Status: "active"})
-	}
-	chips := sessionChips(sessions)
-	if len(chips) != sessionSlots {
-		t.Fatalf("chips = %d, want %d", len(chips), sessionSlots)
-	}
-	if got := chips[0].label(); got != "homeassistant…" {
-		t.Fatalf("long names should truncate, got %q", got)
-	}
-	if got := chips[sessionSlots-1].label(); got != "+4" {
-		t.Fatalf("last chip should summarize overflow, got %q", got)
-	}
-}
-
-func TestSessionHoverShowsAgentPopup(t *testing.T) {
-	s := NewSessions("http://unused", Colors{Hot: "H"}, &Shelf{})
-	s.chips = []sessionChip{{id: 7, name: "sayo", agents: []string{"working", "needs_attention"}}}
-	b := &Batch{}
-	s.Click(context.Background(), Event{Name: "sess.0", Sender: "mouse.entered"}, b)
-	args := b.Args()
-	for _, want := range [][]string{
-		{"--add", "item", "sesspop.0", "popup.sess.0"},
-		{"label=agent 2 · needs you"},
-		{"--set", "sess.0", "popup.drawing=on"},
-	} {
-		if !containsSeq(args, want...) {
-			t.Errorf("missing %v in %v", want, args)
-		}
-	}
-	if !slices.Contains(args, "background.border_color=H") {
-		t.Errorf("hovered chip should get a raspberry outline: %v", args)
-	}
-
-	b = &Batch{}
-	s.Click(context.Background(), Event{Name: "sess.0", Sender: "mouse.entered"}, b)
-	if len(b.Args()) != 0 {
-		t.Fatalf("re-entering the hovered chip should not rebuild the popup: %v", b.Args())
-	}
-
-	b = &Batch{}
-	s.Click(context.Background(), Event{Name: "sess.0", Sender: "mouse.exited"}, b)
-	if len(b.Args()) != 0 {
-		t.Fatalf("a plain exit (sent when the popup opens) should not close it: %v", b.Args())
-	}
-
-	b = &Batch{}
-	s.Click(context.Background(), Event{Name: "sess.0", Sender: "mouse.exited.global"}, b)
-	if !slices.Contains(b.Args(), "popup.drawing=off") {
-		t.Fatalf("leaving the bar should close the popup: %v", b.Args())
 	}
 }
 
@@ -998,27 +780,6 @@ func TestSpaceTilesSkipUnchangedRender(t *testing.T) {
 	}
 }
 
-func TestSessionsKeepStateWhenUtenaIsDown(t *testing.T) {
-	s := NewSessions("http://127.0.0.1:1", Colors{}, &Shelf{})
-	s.chips = []sessionChip{{id: 1, name: "new-bg"}}
-	if u := s.Poll(context.Background()); u != nil {
-		t.Fatal("a failed request should not re-render the shelf")
-	}
-	if len(s.chips) != 1 {
-		t.Fatalf("chips should be kept: %+v", s.chips)
-	}
-}
-
-func TestHoveredChipKeepsOutlineOnRerender(t *testing.T) {
-	b := &Batch{}
-	renderSessions(b, Colors{Hot: "H", IslandBorder: "B"}, []sessionChip{{id: 1, name: "a"}, {id: 2, name: "b"}}, 1)
-	args := b.Args()
-	idx := slices.Index(args, "sess.1")
-	if idx < 0 || !slices.Contains(args[idx:], "background.border_color=H") {
-		t.Fatalf("hovered chip should keep its outline: %v", args)
-	}
-}
-
 func TestSpaceTilesIgnoreUnknownWorkspaces(t *testing.T) {
 	r := newFakeRunner(map[string]string{
 		"aerospace list-workspaces": `[{"workspace":"1","workspace-is-visible":true},{"workspace":"X","workspace-is-visible":false}]`,
@@ -1030,20 +791,5 @@ func TestSpaceTilesIgnoreUnknownWorkspaces(t *testing.T) {
 	tiles.Handle(context.Background(), Event{}, b)
 	if slices.Contains(b.Args(), "tile.X") {
 		t.Fatalf("tiles created after setup should not be set: %v", b.Args())
-	}
-}
-
-func TestUtenaRequestsOnlyLiveSessions(t *testing.T) {
-	var query string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		query = r.URL.RawQuery
-		w.Write([]byte(`{"sessions":[]}`))
-	}))
-	defer srv.Close()
-	if _, err := newUtenaClient(srv.URL).sessions(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if query != "status=active,creating,pending,completed" {
-		t.Fatalf("unexpected query %q", query)
 	}
 }

@@ -181,7 +181,7 @@ func (f fakeContextualEnvAgent) Env(agents app.AgentContext) (*app.EnvSetup, err
 
 func TestCollectEnvSetups_PassesAgentContextToContextualEnv(t *testing.T) {
 	profile := Profile{
-		Programs: []app.Program{fakeShellProgram{name: "utena", script: "eval init"}},
+		Programs: []app.Program{fakeShellProgram{name: "fake", script: "eval init"}},
 		Agents:   []app.Agent{fakeContextualEnvAgent{name: "claude"}},
 	}
 	setups, err := collectEnvSetups(profile)

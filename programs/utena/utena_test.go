@@ -1,7 +1,6 @@
 package utena
 
 import (
-	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -9,8 +8,6 @@ import (
 	"testing"
 
 	"github.com/eleonorayaya/shizuku/app"
-	"github.com/eleonorayaya/shizuku/styles"
-	"github.com/eleonorayaya/shizuku/styles/themes"
 )
 
 const oldHookCommand = `utena hook post-checkout "$@" >/dev/null 2>&1 || :`
@@ -92,7 +89,7 @@ func TestDropCloneOnOtherBranch_NoClone(t *testing.T) {
 }
 
 func TestEnvLoadsCompletionAfterCompinit(t *testing.T) {
-	env, err := New(Options{}).Env()
+	env, err := New().Env()
 	if err != nil {
 		t.Fatalf("Env: %v", err)
 	}
@@ -104,181 +101,62 @@ func TestEnvLoadsCompletionAfterCompinit(t *testing.T) {
 	}
 }
 
-func TestGenerate_ThemeHasNoEmptyColors(t *testing.T) {
-	ctx := &app.Context{
-		OutDir: t.TempDir(),
-		Styles: styles.New(styles.WithTheme(themes.MonadeDark)),
+func TestRemoveOrphans(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	dir := filepath.Join(home, ".config", "utena")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
 	}
-
-	result, err := New(Options{}).Generate(ctx)
-	if err != nil {
-		t.Fatalf("Generate: %v", err)
-	}
-
-	raw, err := os.ReadFile(result.FileMap["theme.json"])
-	if err != nil {
-		t.Fatalf("read theme.json: %v", err)
-	}
-
-	var theme map[string]string
-	if err := json.Unmarshal(raw, &theme); err != nil {
-		t.Fatalf("parse theme.json: %v", err)
-	}
-
-	for key, value := range theme {
-		if value == "" {
-			t.Errorf("theme.json key %q is empty", key)
+	for _, name := range []string{"daemon.json", "theme.json", "config.json"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("{}"), 0o644); err != nil {
+			t.Fatal(err)
 		}
 	}
-}
 
-func TestGenerate_DaemonBrowser(t *testing.T) {
-	cases := map[string]struct {
-		app  *App
-		want string
-	}{
-		"default": {app: New(Options{}), want: ""},
-		"firefox": {app: New(Options{Browser: "firefox"}), want: "firefox"},
+	for range 2 {
+		if err := removeOrphans(); err != nil {
+			t.Fatalf("removeOrphans: %v", err)
+		}
 	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			ctx := &app.Context{
-				OutDir: t.TempDir(),
-				Styles: styles.New(styles.WithTheme(themes.MonadeDark)),
-			}
-			result, err := tc.app.Generate(ctx)
-			if err != nil {
-				t.Fatalf("Generate: %v", err)
-			}
-			raw, err := os.ReadFile(result.FileMap["daemon.json"])
-			if err != nil {
-				t.Fatalf("read daemon.json: %v", err)
-			}
-			var daemon struct {
-				Browser string `json:"browser"`
-			}
-			if err := json.Unmarshal(raw, &daemon); err != nil {
-				t.Fatalf("parse daemon.json: %v", err)
-			}
-			if daemon.Browser != tc.want {
-				t.Errorf("browser = %q, want %q", daemon.Browser, tc.want)
-			}
-		})
+
+	for _, name := range []string{"daemon.json", "theme.json"} {
+		if _, err := os.Stat(filepath.Join(dir, name)); !os.IsNotExist(err) {
+			t.Errorf("%s: expected removed, got err %v", name, err)
+		}
+	}
+	if _, err := os.Stat(filepath.Join(dir, "config.json")); err != nil {
+		t.Errorf("config.json should be kept: %v", err)
 	}
 }
 
-func TestGenerate_DaemonBundles(t *testing.T) {
-	cases := map[string]struct {
-		opts Options
-		want string
-	}{
-		"none":    {opts: Options{}, want: `{}`},
-		"browser": {opts: Options{Browser: "firefox"}, want: `{"browser":"firefox"}`},
-		"bundles": {
-			opts: Options{Browser: "firefox", Bundles: map[string]app.Bundle{
-				"go":   {Plugins: []string{"gopls-lsp@claude-plugins-official", "go@go-skills"}},
-				"docs": {Plugins: []string{"notion-workspace-plugin@notion-plugin-marketplace"}},
-			}},
-			want: `{"browser":"firefox","bundles":{` +
-				`"docs":{"plugins":["notion-workspace-plugin@notion-plugin-marketplace"]},` +
-				`"go":{"plugins":["gopls-lsp@claude-plugins-official","go@go-skills"]}}}`,
-		},
-		"mcp servers": {
-			opts: Options{
-				Bundles: map[string]app.Bundle{
-					"homelab": {McpServers: []string{"homeassistant"}},
-					"mixed":   {Plugins: []string{"p@m"}, McpServers: []string{"zoo"}},
-					"empty":   {},
-				},
-				McpServers: map[string]map[string]any{
-					"homeassistant": {"type": "http", "url": "https://example.test/mcp"},
-					"zoo":           {"type": "stdio", "command": "uvx", "args": []any{"zoo-mcp"}},
-				},
-			},
-			want: `{"bundles":{` +
-				`"empty":{},` +
-				`"homelab":{"mcp_servers":["homeassistant"]},` +
-				`"mixed":{"mcp_servers":["zoo"],"plugins":["p@m"]}},` +
-				`"mcp_servers":{` +
-				`"homeassistant":{"type":"http","url":"https://example.test/mcp"},` +
-				`"zoo":{"args":["zoo-mcp"],"command":"uvx","type":"stdio"}}}`,
-		},
-	}
-	for name, tc := range cases {
-		t.Run(name, func(t *testing.T) {
-			ctx := &app.Context{
-				OutDir: t.TempDir(),
-				Styles: styles.New(styles.WithTheme(themes.MonadeDark)),
-			}
-			result, err := New(tc.opts).Generate(ctx)
-			if err != nil {
-				t.Fatalf("Generate: %v", err)
-			}
-			raw, err := os.ReadFile(result.FileMap["daemon.json"])
-			if err != nil {
-				t.Fatalf("read daemon.json: %v", err)
-			}
-			var got, want any
-			if err := json.Unmarshal(raw, &got); err != nil {
-				t.Fatalf("parse daemon.json: %v\n%s", err, raw)
-			}
-			if err := json.Unmarshal([]byte(tc.want), &want); err != nil {
-				t.Fatal(err)
-			}
-			gotJSON, _ := json.Marshal(got)
-			wantJSON, _ := json.Marshal(want)
-			if string(gotJSON) != string(wantJSON) {
-				t.Errorf("daemon.json = %s, want %s", gotJSON, wantJSON)
-			}
-		})
-	}
-}
-
-func TestAgentConfigHasNoShellInit(t *testing.T) {
-	if got := New(Options{}).AgentConfig().ShellInitScripts; len(got) != 0 {
-		t.Errorf("ShellInitScripts = %v, want none: utena has no shell-init command", got)
-	}
-}
-
-func TestFollowerInstallSkipsCloneAndBuild(t *testing.T) {
+func TestRemoveOrphans_FreshMachine(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	t.Setenv("PATH", t.TempDir())
 
-	if err := New(Options{Follower: true}).Install(&app.Context{}); err != nil {
-		t.Fatalf("Install: %v", err)
-	}
-	if _, err := os.Stat(filepath.Join(os.Getenv("HOME"), cloneDir)); !os.IsNotExist(err) {
-		t.Errorf("expected no clone, got err %v", err)
+	if err := removeOrphans(); err != nil {
+		t.Fatalf("removeOrphans: %v", err)
 	}
 }
 
-func TestFollowerSyncWritesDaemonConfigAndRemovesGitHook(t *testing.T) {
+func TestSyncRemovesOrphansAndGitHook(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(home, "gitconfig"))
 	setOldGitHook(t)
+	dir := filepath.Join(home, ".config", "utena")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "daemon.json"), []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
 
-	ctx := &app.Context{
-		OutDir: t.TempDir(),
-		Styles: styles.New(styles.WithTheme(themes.MonadeDark)),
-	}
-	opts := Options{
-		Follower: true,
-		Bundles:  map[string]app.Bundle{"go": {Plugins: []string{"go@go-skills"}}},
-	}
-	if err := New(opts).Sync(ctx); err != nil {
+	if err := New().Sync(&app.Context{OutDir: t.TempDir()}); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
 
-	raw, err := os.ReadFile(filepath.Join(home, ".config", "utena", "daemon.json"))
-	if err != nil {
-		t.Fatalf("read daemon.json: %v", err)
-	}
-	if want := `"go@go-skills"`; !strings.Contains(string(raw), want) {
-		t.Errorf("daemon.json missing %s: %s", want, raw)
-	}
-	if strings.Contains(string(raw), "follower") {
-		t.Errorf("daemon.json should not carry the follower option: %s", raw)
+	if _, err := os.Stat(filepath.Join(dir, "daemon.json")); !os.IsNotExist(err) {
+		t.Errorf("expected daemon.json removed, got err %v", err)
 	}
 	if got := gitConfigGetAll(t, "hook.utena.command"); got != nil {
 		t.Errorf("hook.utena.command = %v, want unset", got)
