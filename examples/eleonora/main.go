@@ -127,7 +127,7 @@ func main() {
 				terminalbrowser.New(),
 				terraform.New(),
 				tuios.New(tuios.Options{}),
-				utena.New(),
+				utena.New(utena.Options{}),
 			),
 			shizuku.WithAgents(
 				claude.New(data.ClaudeOptions()),
@@ -167,6 +167,7 @@ func main() {
 				}),
 				notion.New(notion.Options{DisableClaudeMCP: false}),
 				sketchybar.New(sketchybar.Options{Badges: []string{"Proton Mail", "Vesktop"}}),
+				utena.New(utena.Options{RecordService: true}),
 			),
 			shizuku.WithAgents(
 				claude.New(data.PersonalClaudeOptions()),

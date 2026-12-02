@@ -89,7 +89,7 @@ func TestDropCloneOnOtherBranch_NoClone(t *testing.T) {
 }
 
 func TestEnvLoadsCompletionAfterCompinit(t *testing.T) {
-	env, err := New().Env()
+	env, err := New(Options{}).Env()
 	if err != nil {
 		t.Fatalf("Env: %v", err)
 	}
@@ -151,8 +151,14 @@ func TestSyncRemovesOrphansAndGitHook(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := New().Sync(&app.Context{OutDir: t.TempDir()}); err != nil {
+	fake := &fakeLaunchctl{loadedLabels: map[string]bool{}}
+	a := New(Options{})
+	a.launchctl = fake
+	if err := a.Sync(&app.Context{OutDir: t.TempDir()}); err != nil {
 		t.Fatalf("Sync: %v", err)
+	}
+	if len(fake.calls) != 0 {
+		t.Errorf("launchctl calls = %v, want none with the option off", fake.calls)
 	}
 
 	if _, err := os.Stat(filepath.Join(dir, "daemon.json")); !os.IsNotExist(err) {

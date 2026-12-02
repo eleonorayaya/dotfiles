@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 
 	"github.com/eleonorayaya/shizuku/app"
 	"github.com/eleonorayaya/shizuku/util"
@@ -22,10 +23,24 @@ const (
 	completionInit = `if command -v utena >/dev/null 2>&1; then source <(utena completion zsh); fi`
 )
 
-type App struct{}
+type Options struct {
+	RecordService bool
+}
 
-func New() *App {
-	return &App{}
+type App struct {
+	options    Options
+	launchctl  launchctl
+	lookPath   func(string) (string, error)
+	retryDelay time.Duration
+}
+
+func New(opts Options) *App {
+	return &App{
+		options:    opts,
+		launchctl:  realLaunchctl{},
+		lookPath:   exec.LookPath,
+		retryDelay: bootstrapRetryDelay,
+	}
 }
 
 func (a *App) Name() string {
@@ -48,7 +63,7 @@ func (a *App) Install(ctx *app.Context) error {
 		return fmt.Errorf("failed to install utena: %s: %w", string(output), err)
 	}
 
-	return nil
+	return a.restartServer()
 }
 
 // dropCloneOnOtherBranch removes the build clone if it has another branch
@@ -83,6 +98,10 @@ func (a *App) Sync(ctx *app.Context) error {
 
 	if err := removeGitHook(); err != nil {
 		return fmt.Errorf("failed to remove the old utena git hook: %w", err)
+	}
+
+	if a.options.RecordService {
+		return a.syncRecordService()
 	}
 
 	return nil
