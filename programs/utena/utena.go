@@ -30,7 +30,6 @@ type Options struct {
 type App struct {
 	options    Options
 	launchctl  launchctl
-	lookPath   func(string) (string, error)
 	retryDelay time.Duration
 }
 
@@ -38,7 +37,6 @@ func New(opts Options) *App {
 	return &App{
 		options:    opts,
 		launchctl:  realLaunchctl{},
-		lookPath:   exec.LookPath,
 		retryDelay: bootstrapRetryDelay,
 	}
 }
