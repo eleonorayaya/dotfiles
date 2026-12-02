@@ -114,6 +114,11 @@ func (a *App) AgentConfig() app.AgentConfig {
 			"gh run view:*",
 			"gh run list:*",
 			"gh run watch:*",
+			"gh pr diff:*",
+			"gh pr status:*",
+			"gh issue view:*",
+			"gh issue list:*",
+			"gh repo view:*",
 		},
 		SandboxExcludedCommands: []string{
 			"git add *",
