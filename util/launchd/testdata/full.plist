@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>sh.test.full</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/bin/tool</string>
+		<string>--flag</string>
+		<string>value</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>ALPHA</key>
+		<string>first</string>
+		<key>PATH</key>
+		<string>/usr/bin:/bin</string>
+		<key>ZED</key>
+		<string>last</string>
+	</dict>
+	<key>RunAtLoad</key>
+	<true></true>
+	<key>KeepAlive</key>
+	<true></true>
+	<key>ThrottleInterval</key>
+	<integer>30</integer>
+	<key>ProcessType</key>
+	<string>Interactive</string>
+	<key>StandardOutPath</key>
+	<string>/tmp/out.log</string>
+	<key>StandardErrorPath</key>
+	<string>/tmp/err.log</string>
+</dict>
+</plist>

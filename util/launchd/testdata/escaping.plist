@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>a&amp;b&lt;c&gt;&#34;d&#39;e</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/x/&lt;y&gt;</string>
+		<string>--q=1&amp;2</string>
+		<string>café 日本 😀</string>
+		<string>line1
+line2&#x9;tab</string>
+		<string>replacement�char</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>A&amp;B</key>
+		<string>postgres://h/d?a=1&amp;b=2</string>
+		<key>K</key>
+		<string>it&#39;s &#34;quoted&#34;</string>
+	</dict>
+	<key>StandardOutPath</key>
+	<string>/l/&#34;og&#34;.log</string>
+	<key>StandardErrorPath</key>
+	<string>/l/&#34;og&#34;.log</string>
+</dict>
+</plist>

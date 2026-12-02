@@ -2,6 +2,7 @@ package sketchybar
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -42,5 +43,34 @@ func TestGenerateWritesBarConfig(t *testing.T) {
 	}
 	if !strings.HasPrefix(cfg.Colors.Island, "0xCC") {
 		t.Errorf("bar color should carry 80%% opacity, got %q", cfg.Colors.Island)
+	}
+}
+
+func TestBottomPlist(t *testing.T) {
+	got, err := bottomPlist("/Users/me", "/Users/me/.local/bin/bottombar")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join("testdata", "bottombar.plist")
+	if os.Getenv("UPDATE_GOLDEN") != "" {
+		if err := os.MkdirAll("testdata", 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, got, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(want) {
+		t.Errorf("bottombar.plist mismatch\ngot:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestBottomPlistRejectsInvalidPaths(t *testing.T) {
+	if _, err := bottomPlist("/Users/me", "/bin/bad"+string(rune(0))); err == nil {
+		t.Error("expected an error for a NUL in the binary path")
 	}
 }
