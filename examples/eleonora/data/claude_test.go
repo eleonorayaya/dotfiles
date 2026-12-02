@@ -36,9 +36,6 @@ func TestCoderClaudeOptionsAreRemote(t *testing.T) {
 			t.Errorf("unexpected macOS-only command %q", c)
 		}
 	}
-	if !slices.Contains(opts.AlwaysOnPlugins, "utena-claude@utena") {
-		t.Error("expected utena-claude@utena to be always on")
-	}
 	if !slices.Contains(opts.DeniedBashCommands, "aws:*") {
 		t.Error("expected the laptop deny rules to carry over")
 	}

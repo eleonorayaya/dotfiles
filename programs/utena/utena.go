@@ -2,9 +2,12 @@ package utena
 
 import (
 	"embed"
+	"errors"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 
 	"github.com/eleonorayaya/shizuku/app"
 	"github.com/eleonorayaya/shizuku/util"
@@ -14,9 +17,13 @@ import (
 var contents embed.FS
 
 const (
-	repoURL   = "https://github.com/eleonorayaya/utena"
-	cloneDir  = ".local/src/utena"
-	shellInit = `eval "$(utena shell-init)"`
+	repoURL  = "https://github.com/eleonorayaya/utena"
+	branch   = "next"
+	cloneDir = ".local/src/utena"
+
+	// completionInit loads utena's zsh completion. It runs after compinit,
+	// which the git app sets up, because the script calls compdef.
+	completionInit = `if command -v utena >/dev/null 2>&1; then source <(utena completion zsh); fi`
 )
 
 type Options struct {
@@ -43,7 +50,11 @@ func (a *App) Install(ctx *app.Context) error {
 		return nil
 	}
 
-	repoPath, err := util.CloneOrPull(repoURL, "main", "~/"+cloneDir)
+	if err := dropCloneOnOtherBranch("~/" + cloneDir); err != nil {
+		return err
+	}
+
+	repoPath, err := util.CloneOrPull(repoURL, branch, "~/"+cloneDir)
 	if err != nil {
 		return fmt.Errorf("failed to update utena: %w", err)
 	}
@@ -54,25 +65,32 @@ func (a *App) Install(ctx *app.Context) error {
 		return fmt.Errorf("failed to install utena: %s: %w", string(output), err)
 	}
 
-	if err := updateClaudePlugin(); err != nil {
-		return fmt.Errorf("failed to update claude plugin: %w", err)
-	}
-
 	return nil
 }
 
-func updateClaudePlugin() error {
-	marketplaceCmd := exec.Command("claude", "plugin", "marketplace", "update", "utena")
-	if output, err := marketplaceCmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("marketplace update failed: %s: %w", string(output), err)
+// dropCloneOnOtherBranch removes the build clone if it has another branch
+// checked out, such as the old utena's main, so the next clone starts clean
+// on branch. The clone holds no work of its own: it exists only to build from.
+func dropCloneOnOtherBranch(dest string) error {
+	repoPath, err := util.NormalizeFilePath(dest)
+	if err != nil {
+		return err
 	}
-
-	pluginCmd := exec.Command("claude", "plugin", "update", "utena-claude@utena")
-	if output, err := pluginCmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("plugin update failed: %s: %w", string(output), err)
+	if _, err := os.Stat(repoPath); os.IsNotExist(err) {
+		return nil
 	}
-
+	out, err := exec.Command("git", "-C", repoPath, "symbolic-ref", "--short", "HEAD").Output()
+	if err == nil && strings.TrimSpace(string(out)) == branch {
+		return nil
+	}
+	if err := os.RemoveAll(repoPath); err != nil {
+		return fmt.Errorf("failed to remove old utena clone: %w", err)
+	}
 	return nil
+}
+
+func (a *App) Env() (*app.EnvSetup, error) {
+	return &app.EnvSetup{PostInitScripts: []string{completionInit}}, nil
 }
 
 func (a *App) Generate(ctx *app.Context) (*app.GenerateResult, error) {
@@ -131,9 +149,8 @@ func (a *App) daemonConfig() daemonConfig {
 
 func (a *App) AgentConfig() app.AgentConfig {
 	return app.AgentConfig{
-		ShellInitScripts: []string{shellInit},
-		Bundles:          a.opts.Bundles,
-		McpServers:       a.opts.McpServers,
+		Bundles:    a.opts.Bundles,
+		McpServers: a.opts.McpServers,
 	}
 }
 
@@ -147,23 +164,25 @@ func (a *App) Sync(ctx *app.Context) error {
 		return fmt.Errorf("failed to sync utena files: %w", err)
 	}
 
-	if err := configureGitHook(); err != nil {
-		return fmt.Errorf("failed to configure utena git hook: %w", err)
+	if err := removeGitHook(); err != nil {
+		return fmt.Errorf("failed to remove the old utena git hook: %w", err)
 	}
 
 	return nil
 }
 
-var gitHookConfig = [][]string{
-	{"config", "--global", "--replace-all", "hook.utena.command", `utena hook post-checkout "$@" >/dev/null 2>&1 || :`},
-	{"config", "--global", "--replace-all", "hook.utena.event", "post-checkout"},
-}
-
-func configureGitHook() error {
-	for _, args := range gitHookConfig {
-		cmd := exec.Command("git", args...)
-		if output, err := cmd.CombinedOutput(); err != nil {
-			return fmt.Errorf("failed to set git hook config %v: %s: %w", args, string(output), err)
+// removeGitHook clears the post-checkout hook the old utena installed in the
+// global git config. The current utena has no hook command.
+func removeGitHook() error {
+	for _, key := range []string{"hook.utena.command", "hook.utena.event"} {
+		cmd := exec.Command("git", "config", "--global", "--unset-all", key)
+		output, err := cmd.CombinedOutput()
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) && exitErr.ExitCode() == 5 {
+			continue // the key isn't set
+		}
+		if err != nil {
+			return fmt.Errorf("failed to unset %s: %s: %w", key, string(output), err)
 		}
 	}
 	return nil
