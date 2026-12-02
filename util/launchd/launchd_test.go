@@ -198,6 +198,17 @@ func TestMarshalRejectsInvalidJobs(t *testing.T) {
 	}
 }
 
+func TestInvalidEnvErrorIsDeterministic(t *testing.T) {
+	j := minimalJob()
+	j.EnvironmentVariables = map[string]string{"C": "ok", "B": "bad\x00", "A": "bad\x01", "D": "bad\x02"}
+	for range 20 {
+		_, err := j.Marshal()
+		if err == nil || !strings.Contains(err.Error(), "[\"A\"]") {
+			t.Fatalf("error = %v, want one naming key A", err)
+		}
+	}
+}
+
 func TestPlutilLint(t *testing.T) {
 	plutil, err := exec.LookPath("plutil")
 	if err != nil {
