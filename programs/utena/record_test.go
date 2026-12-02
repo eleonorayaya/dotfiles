@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/eleonorayaya/shizuku/util/launchd"
 )
 
 type fakeLaunchctl struct {
@@ -82,41 +84,44 @@ func (f *fixture) plistPath(label string) string {
 	return filepath.Join(f.home, "Library", "LaunchAgents", label+".plist")
 }
 
-func contains(t *testing.T, s string, wants ...string) {
+func compareGolden(t *testing.T, name string, got []byte) {
 	t.Helper()
-	for _, w := range wants {
-		if !strings.Contains(s, w) {
-			t.Errorf("plist missing %q:\n%s", w, s)
+	path := filepath.Join("testdata", name)
+	if os.Getenv("UPDATE_GOLDEN") != "" {
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, got, 0o644); err != nil {
+			t.Fatal(err)
 		}
 	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(want) {
+		t.Errorf("%s mismatch\ngot:\n%s\nwant:\n%s", name, got, want)
+	}
+}
+
+func mustMarshal(t *testing.T, j launchd.Job) []byte {
+	t.Helper()
+	out, err := j.Marshal()
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	return out
 }
 
 func TestServerPlist(t *testing.T) {
-	got := string(serverAgent("/Users/me").plist())
-	contains(t, got,
-		"<string>sh.shizuku.utena-server</string>",
-		"<string>/Users/me/go/bin/utena</string>",
-		"<string>server</string>", "<string>--listen</string>", "<string>127.0.0.1:7400</string>",
-		"<key>UTENA_DATABASE_URL</key>",
-		"<string>postgres://utena@localhost:5433/utena?sslmode=disable</string>",
-		"<key>KeepAlive</key>\n\t<true/>",
-		"<string>/Users/me/Library/Logs/utena-record-server.log</string>",
-	)
-	if strings.Contains(got, "<key>PATH</key>") {
-		t.Errorf("server plist sets PATH:\n%s", got)
+	job := serverAgent("/Users/me")
+	got, err := job.Marshal()
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
 	}
-}
-
-func TestPlistEscapesXML(t *testing.T) {
-	got := string(agent{
-		label: "a&b",
-		args:  []string{"/x/<y>", "--q=1&2"},
-		env:   [][2]string{{"K", "postgres://h/d?a=1&b=2"}},
-		log:   "/l/\"og\".log",
-	}.plist())
-	contains(t, got, "a&amp;b", "/x/&lt;y&gt;", "--q=1&amp;2", "a=1&amp;b=2")
-	if strings.Contains(got, "1&2") || strings.Contains(got, "<y>") {
-		t.Errorf("unescaped content:\n%s", got)
+	compareGolden(t, "utena-server.plist", got)
+	if _, ok := job.EnvironmentVariables["PATH"]; ok {
+		t.Errorf("server job sets PATH: %v", job.EnvironmentVariables)
 	}
 }
 
@@ -194,7 +199,7 @@ func TestSyncChangedPlistIsReloaded(t *testing.T) {
 		t.Errorf("calls = %s, want %s", got, want)
 	}
 	data, err := os.ReadFile(f.plistPath(serverLabel))
-	if err != nil || string(data) != string(serverAgent(f.home).plist()) {
+	if err != nil || string(data) != string(mustMarshal(t, serverAgent(f.home))) {
 		t.Errorf("plist not rewritten: %v %s", err, data)
 	}
 }
@@ -285,7 +290,7 @@ func TestRestartServer(t *testing.T) {
 }
 
 func TestNothingRefersToPostgresBeyondTheURL(t *testing.T) {
-	plist := strings.ReplaceAll(string(serverAgent("/Users/me").plist()), databaseURL, "")
+	plist := strings.ReplaceAll(string(mustMarshal(t, serverAgent("/Users/me"))), databaseURL, "")
 	for _, file := range []string{"record.go", "utena.go"} {
 		src, err := os.ReadFile(file)
 		if err != nil {

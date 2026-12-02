@@ -2,7 +2,6 @@ package utena
 
 import (
 	"bytes"
-	"encoding/xml"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -15,6 +14,7 @@ import (
 	"time"
 
 	"github.com/eleonorayaya/shizuku/util"
+	"github.com/eleonorayaya/shizuku/util/launchd"
 )
 
 const (
@@ -63,64 +63,19 @@ func (r realLaunchctl) kickstart(label string) error {
 	return nil
 }
 
-type agent struct {
-	label string
-	args  []string
-	env   [][2]string
-	log   string
-}
-
-func (a agent) plist() []byte {
-	esc := func(s string) string {
-		var b bytes.Buffer
-		xml.EscapeText(&b, []byte(s))
-		return b.String()
-	}
-	var b bytes.Buffer
-	fmt.Fprintf(&b, `<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-	<key>Label</key>
-	<string>%s</string>
-	<key>ProgramArguments</key>
-	<array>
-`, esc(a.label))
-	for _, arg := range a.args {
-		fmt.Fprintf(&b, "\t\t<string>%s</string>\n", esc(arg))
-	}
-	b.WriteString("\t</array>\n")
-	if len(a.env) > 0 {
-		b.WriteString("\t<key>EnvironmentVariables</key>\n\t<dict>\n")
-		for _, kv := range a.env {
-			fmt.Fprintf(&b, "\t\t<key>%s</key>\n\t\t<string>%s</string>\n", esc(kv[0]), esc(kv[1]))
-		}
-		b.WriteString("\t</dict>\n")
-	}
-	fmt.Fprintf(&b, `	<key>RunAtLoad</key>
-	<true/>
-	<key>KeepAlive</key>
-	<true/>
-	<key>StandardOutPath</key>
-	<string>%s</string>
-	<key>StandardErrorPath</key>
-	<string>%s</string>
-</dict>
-</plist>
-`, esc(a.log), esc(a.log))
-	return b.Bytes()
-}
-
 func utenaBinary(home string) string {
 	return filepath.Join(home, "go", "bin", "utena")
 }
 
-func serverAgent(home string) agent {
-	return agent{
-		label: serverLabel,
-		args:  []string{utenaBinary(home), "server", "--listen", serverListen},
-		env:   [][2]string{{"UTENA_DATABASE_URL", databaseURL}},
-		log:   filepath.Join(home, "Library", "Logs", "utena-record-server.log"),
+func serverAgent(home string) launchd.Job {
+	return launchd.Job{
+		Label:                serverLabel,
+		ProgramArguments:     []string{utenaBinary(home), "server", "--listen", serverListen},
+		EnvironmentVariables: map[string]string{"UTENA_DATABASE_URL": databaseURL},
+		RunAtLoad:            true,
+		KeepAlive:            true,
+		StandardOutPath:      filepath.Join(home, "Library", "Logs", "utena-record-server.log"),
+		StandardErrorPath:    filepath.Join(home, "Library", "Logs", "utena-record-server.log"),
 	}
 }
 
@@ -143,10 +98,13 @@ func (a *App) syncRecordService() error {
 	return a.syncAgent(home, serverAgent(home))
 }
 
-func (a *App) syncAgent(home string, ag agent) error {
-	plistPath := filepath.Join(home, "Library", "LaunchAgents", ag.label+".plist")
-	plist := ag.plist()
-	if current, err := os.ReadFile(plistPath); err == nil && bytes.Equal(current, plist) && a.launchctl.loaded(ag.label) {
+func (a *App) syncAgent(home string, ag launchd.Job) error {
+	plist, err := ag.Marshal()
+	if err != nil {
+		return fmt.Errorf("failed to build %s plist: %w", ag.Label, err)
+	}
+	plistPath := filepath.Join(home, "Library", "LaunchAgents", ag.Label+".plist")
+	if current, err := os.ReadFile(plistPath); err == nil && bytes.Equal(current, plist) && a.launchctl.loaded(ag.Label) {
 		return nil
 	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("failed to read %s: %w", plistPath, err)
@@ -155,7 +113,7 @@ func (a *App) syncAgent(home string, ag agent) error {
 		return fmt.Errorf("failed to write %s: %w", plistPath, err)
 	}
 
-	a.launchctl.bootout(ag.label)
+	a.launchctl.bootout(ag.Label)
 	var lastErr error
 	for range bootstrapAttempts {
 		err := a.launchctl.bootstrap(plistPath)
@@ -165,7 +123,7 @@ func (a *App) syncAgent(home string, ag agent) error {
 		lastErr = err
 		time.Sleep(a.retryDelay)
 	}
-	return fmt.Errorf("failed to start %s: %w", ag.label, lastErr)
+	return fmt.Errorf("failed to start %s: %w", ag.Label, lastErr)
 }
 
 func (a *App) restartServer() error {
