@@ -9,7 +9,7 @@ func McpServers() map[string]map[string]any {
 				"Authorization": "Bearer ${HOMEASSISTANT_TOKEN}",
 			},
 		},
-		"sure": {
+		"finance": {
 			"type": "http",
 			"url":  "https://${SURE_HOST}/mcp",
 		},
