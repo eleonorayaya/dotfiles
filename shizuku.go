@@ -173,6 +173,16 @@ func (b *Builder) makeContext(outDir string) *app.Context {
 	}
 }
 
+func (b *Builder) ProfileAgents(profile, outDir string) ([]app.Agent, *app.Context, app.AgentContext, error) {
+	c := *b
+	c.opts.Profile = profile
+	p, err := c.activeProfile()
+	if err != nil {
+		return nil, nil, app.AgentContext{}, fmt.Errorf("failed to resolve profile %q: %w", profile, err)
+	}
+	return p.Agents, c.makeContext(outDir), collectAgentContext(p), nil
+}
+
 func (b *Builder) resolveOutDir() (string, error) {
 	outDir := b.opts.OutDir
 	if outDir == "" {

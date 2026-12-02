@@ -79,7 +79,18 @@ var (
 )
 
 func main() {
-	cmd := shizuku.New(
+	cmd := newBuilder().Command()
+
+	cmd.AddCommand(updateCmd(), sketchybar.Command())
+
+	if err := cmd.Execute(); err != nil {
+		fmt.Println(err)
+		os.Exit(1)
+	}
+}
+
+func newBuilder() *shizuku.Builder {
+	return shizuku.New(
 		shizuku.WithStyles(styles.New(
 			styles.WithTheme(themes.Sylveon),
 			styles.WithWindowOpacity(90),
@@ -172,14 +183,7 @@ func main() {
 				claude.New(data.PersonalClaudeOptions()),
 			),
 		),
-	).Command()
-
-	cmd.AddCommand(updateCmd(), sketchybar.Command())
-
-	if err := cmd.Execute(); err != nil {
-		fmt.Println(err)
-		os.Exit(1)
-	}
+	)
 }
 
 func updateCmd() *cobra.Command {

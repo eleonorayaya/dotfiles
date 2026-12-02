@@ -1,0 +1,77 @@
+{
+  "advisorModel": "opus",
+  "enabledPlugins": {
+    "better-claude@eleonorayaya-claude-code": true,
+    "bubbletea-tui@eleonorayaya-claude-code": false,
+    "git-workflows@eleonorayaya-claude-code": true,
+    "pill-footer@eleonorayaya-claude-code": true
+  },
+  "env": {
+    "CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING": "1",
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
+    "CLAUDE_CODE_EXPERIMENTAL_CODE_MODE": "1",
+    "JEST_WATCHMAN": "false"
+  },
+  "extraKnownMarketplaces": {
+    "eleonorayaya-claude-code": {
+      "source": {
+        "repo": "eleonorayaya/claude-plugins",
+        "source": "github"
+      }
+    }
+  },
+  "hooks": {},
+  "permissions": {
+    "allow": [
+      "Bash(npx nx:*)",
+      "Bash(git --version:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git stash:*)",
+      "Bash(git grep:*)",
+      "Bash(git ls-remote:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh pr list:*)",
+      "Bash(gh pr checks:*)",
+      "Bash(gh run view:*)",
+      "Bash(gh run list:*)",
+      "Bash(gh run watch:*)",
+      "mcp__ide__getDiagnostics",
+      "Read(//tmp/**)",
+      "Edit(//tmp/**)"
+    ],
+    "defaultMode": "auto",
+    "deny": [
+      "Bash(aws)",
+      "Bash(aws:*)"
+    ]
+  },
+  "pluginConfigs": {
+    "pill-footer@eleonorayaya-claude-code": {
+      "options": {
+        "emptyHeartColor": "#eebccc",
+        "heartColor": "#c8306a",
+        "modelText": "#5a2a3a",
+        "reportCommand": "tuios agent-statusline claude-code --integration 1 --turn-end",
+        "separatorColor": "#a07a80"
+      }
+    }
+  },
+  "skillOverrides": {
+    "anthropic-skills:artifact-emulator": "off",
+    "anthropic-skills:built-in-browser": "off",
+    "anthropic-skills:chrome-browser": "off",
+    "anthropic-skills:computer-use": "off",
+    "anthropic-skills:deep-research": "off",
+    "anthropic-skills:docs": "off",
+    "anthropic-skills:docx": "off",
+    "anthropic-skills:google-workspace": "off",
+    "anthropic-skills:import-memory": "off",
+    "anthropic-skills:morning": "off",
+    "anthropic-skills:pdf": "off",
+    "anthropic-skills:pptx": "off",
+    "anthropic-skills:xlsx": "off"
+  },
+  "theme": "custom:shizuku"
+}
