@@ -125,6 +125,22 @@ func TestServerPlist(t *testing.T) {
 	}
 }
 
+func TestSyncAgentReturnsMarshalErrorBeforeTouchingAnything(t *testing.T) {
+	f := newFake(t, Options{RecordService: true})
+
+	err := f.app.syncAgent(f.home, launchd.Job{})
+
+	if err == nil || !strings.Contains(err.Error(), "Label") {
+		t.Fatalf("syncAgent error = %v, want one naming Label", err)
+	}
+	if len(f.fake.calls) != 0 {
+		t.Errorf("launchctl calls = %v, want none", f.fake.calls)
+	}
+	if entries, _ := os.ReadDir(filepath.Join(f.home, "Library")); len(entries) != 0 {
+		t.Errorf("files created under Library: %v", entries)
+	}
+}
+
 func TestSyncOptionOffTouchesNothing(t *testing.T) {
 	f := newFake(t, Options{})
 	f.installUtena(t)

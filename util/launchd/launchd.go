@@ -56,6 +56,15 @@ func checkString(s string) error {
 	return nil
 }
 
+func (j Job) envKeys() []string {
+	keys := make([]string, 0, len(j.EnvironmentVariables))
+	for k := range j.EnvironmentVariables {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
 func (j Job) validate() error {
 	if j.Label == "" {
 		return errors.New("Label is required")
@@ -74,7 +83,8 @@ func (j Job) validate() error {
 			return fmt.Errorf("ProgramArguments[%d]: %w", i, err)
 		}
 	}
-	for k, v := range j.EnvironmentVariables {
+	for _, k := range j.envKeys() {
+		v := j.EnvironmentVariables[k]
 		if k == "" {
 			return errors.New("EnvironmentVariables has an empty key")
 		}
@@ -157,14 +167,9 @@ func (j Job) Marshal() ([]byte, error) {
 	w.end("array")
 
 	if len(j.EnvironmentVariables) > 0 {
-		keys := make([]string, 0, len(j.EnvironmentVariables))
-		for k := range j.EnvironmentVariables {
-			keys = append(keys, k)
-		}
-		sort.Strings(keys)
 		w.key("EnvironmentVariables")
 		w.start("dict")
-		for _, k := range keys {
+		for _, k := range j.envKeys() {
 			w.key(k)
 			w.text("string", j.EnvironmentVariables[k])
 		}
