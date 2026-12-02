@@ -136,6 +136,14 @@ func TestHookEdit(t *testing.T) {
 		"makefile":          {"edit", "utena/makefile"},
 		"upper crush json":  {"edit", "utena/.CRUSH.json"},
 		"mixed crushrc":     {"edit", "utena/.Crushrc"},
+		"pre-commit":        {"edit", ".pre-commit-config.yaml"},
+		"lefthook":          {"edit", "lefthook.yml"},
+		"dot lefthook":      {"edit", "utena/.lefthook.yml"},
+		"mcp json":          {"edit", ".mcp.json"},
+		"mise":              {"edit", "mise.toml"},
+		"dot mise":          {"edit", "utena/.Mise.toml"},
+		"vscode":            {"edit", ".vscode/tasks.json"},
+		"justfile":          {"edit", "utena/Justfile"},
 	} {
 		if got := e.edit(t, c.tool, c.path); got != "" {
 			t.Errorf("%s: expected silence, got %q", name, got)
@@ -176,7 +184,6 @@ func TestHookBashRewriteAndAllow(t *testing.T) {
 		"go build ./...":                       allowJSON,
 		"go vet ./...":                         allowJSON,
 		"go mod tidy":                          allowJSON,
-		"go build -o bin/x ./cmd":              allowJSON,
 		"brew --prefix openssl":                allowJSON,
 		"acli jira workitem view ABC-1 --json": allowJSON,
 	} {
@@ -206,6 +213,10 @@ func TestHookBashStaysSilent(t *testing.T) {
 		"git --version --output=x",
 		"git --version -O x",
 		"go build -o /usr/local/bin/x",
+		"go build -o bin/x ./cmd",
+		"go build -o=bin/x ./cmd",
+		"go build -o .git/hooks/pre-commit ./...",
+		"go build -o Taskfile.yml ./...",
 		"go build --output=/etc/x",
 		"go build ../x",
 		"go build ./.. ",
@@ -306,5 +317,25 @@ func TestHookWithoutDenyEntriesOrPrefixes(t *testing.T) {
 	}
 	if got := e.bash(t, "cd utena && task build"); got != rewrite("task build", filepath.Join(e.root, "utena")) {
 		t.Errorf("the cd rewrite does not depend on the policy, got %q", got)
+	}
+}
+
+func TestSyncedHookIsExecutable(t *testing.T) {
+	opts, agents := hookOptions()
+	captureWarnings(t)
+	result, err := New(opts).Generate(&app.Context{OutDir: t.TempDir()}, agents)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dest := t.TempDir()
+	if err := app.SyncAppFiles(result.FileMap, dest); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(filepath.Join(dest, "hooks", "crush-permissions.sh"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm()&0o111 == 0 {
+		t.Errorf("synced hook must be executable, mode %v", info.Mode())
 	}
 }

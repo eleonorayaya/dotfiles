@@ -81,6 +81,10 @@ var dangerous = []string{
 	"ufw",
 }
 
+// builtinSafe lists the leading words of Crush's safe commands. Some of them
+// (env, git branch, git tag, git remote, git config) are only safe in restricted
+// forms, so a shared entry such as "git tag:*" is dropped here and left to
+// Crush's own judgement.
 var builtinSafe = []string{
 	"cal",
 	"date",
@@ -142,6 +146,14 @@ var protectedPaths = []string{
 	"*/taskfile*",
 	"*/makefile",
 	"*/scripts/*",
+	"*/.pre-commit-config.yaml",
+	"*/lefthook.yml",
+	"*/.lefthook.yml",
+	"*/.mcp.json",
+	"*/mise.toml",
+	"*/.mise.toml",
+	"*/.vscode/*",
+	"*/justfile",
 }
 
 const (

@@ -68,7 +68,7 @@ if [ "$CRUSH_TOOL_NAME" = bash ]; then
       printf '%s' "$args" | grep -Eq '(^|[ /=:,@])\.\.([ /=:,@]|$)' && ok=
       case "$guard" in
       git) for t in $args; do case "$t" in -*) ok= ;; esac; done ;;
-      go) for t in $args; do case "$t" in -toolexec* | --toolexec* | -exec* | --exec* | -vettool* | --vettool*) ok= ;; esac; done ;;
+      go) for t in $args; do case "$t" in -o | -o=* | --o | --o=* | -toolexec* | --toolexec* | -exec* | --exec* | -vettool* | --vettool*) ok= ;; esac; done ;;
       esac
       [ -n "$ok" ] && allow='"decision":"allow"'
     fi
