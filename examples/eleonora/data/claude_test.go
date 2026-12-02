@@ -29,7 +29,7 @@ func TestBubbleteaTuiIsDefaultOff(t *testing.T) {
 }
 
 func TestUserMcpServersArePersonalOnly(t *testing.T) {
-	for _, name := range []string{"homeassistant", "zoo", "bambuddy-local"} {
+	for _, name := range []string{"homeassistant", "sure", "zoo", "bambuddy-local"} {
 		if _, ok := PersonalClaudeOptions().UserMcpServers[name]; !ok {
 			t.Errorf("personal options missing MCP server %q", name)
 		}
