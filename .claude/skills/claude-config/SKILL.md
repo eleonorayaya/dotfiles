@@ -24,6 +24,7 @@ Merges into `settings.json` are additive: `enabledPlugins`, `permissions.allow`/
 - Plugin: `claude plugin uninstall <name>@<marketplace>`
 - Marketplace: `claude plugin marketplace remove <name>`
 - Allow/deny rule: delete it from `~/.claude/settings.json` by hand
+- MCP server: sync never removes servers from `~/.claude.json`. Delete the entry under `mcpServers` there, or run `claude mcp remove -s user NAME`
 
 ## Verify
 

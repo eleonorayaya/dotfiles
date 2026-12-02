@@ -77,7 +77,7 @@ func (a *App) barConfig(ctx *app.Context) bar.Config {
 	}
 	if o := ctx.Styles.GapOverride; o != nil {
 		cfg.MarginOverride = &bar.MarginOverride{Monitor: o.Pattern, Margin: o.Gaps.OuterLeft}
-		if o.Gaps.OuterBottom < bar.MinShelfGap {
+		if o.Gaps.OuterBottom < bar.MinBottomGap {
 			cfg.HideOnMonitor = o.Pattern
 		}
 	}

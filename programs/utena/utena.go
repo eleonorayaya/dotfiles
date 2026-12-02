@@ -105,9 +105,6 @@ func removeGitHook() error {
 	return nil
 }
 
-// removeOrphans deletes the files the old utena app generated into
-// ~/.config/utena. Nothing else in that directory is touched: the current
-// utena keeps its own server setting there.
 func removeOrphans() error {
 	for _, name := range []string{"daemon.json", "theme.json"} {
 		path, err := util.NormalizeFilePath("~/.config/utena/" + name)
