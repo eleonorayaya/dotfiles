@@ -15,6 +15,7 @@ var claudeMD string
 func PersonalClaudeOptions() claude.Options {
 	opts := ClaudeOptions()
 	opts.DisableClaudeAiConnectors = true
+	opts.UserMcpServers = McpServers()
 	return opts
 }
 
@@ -27,7 +28,6 @@ func CoderClaudeOptions() claude.Options {
 	opts.AllowedBashCommands = slices.DeleteFunc(slices.Clone(opts.AllowedBashCommands), func(c string) bool {
 		return strings.HasPrefix(c, "brew ")
 	})
-	opts.UserMcpServers = nil
 	return opts
 }
 
@@ -57,7 +57,6 @@ func ClaudeOptions() claude.Options {
 			"leftArrowOpensAgents":  false,
 			"prStatusFooterEnabled": false,
 		},
-		UserMcpServers:   McpServers(),
 		RemoveStatusLine: true,
 		SandboxAllowedDomains: []string{
 			"api.anthropic.com",

@@ -1,6 +1,7 @@
 package data
 
 import (
+	"github.com/eleonorayaya/shizuku/agents/claude"
 	"slices"
 	"strings"
 	"testing"
@@ -19,17 +20,19 @@ func TestCoderClaudeOptionsRegisterAlwaysOnMarketplaces(t *testing.T) {
 	}
 }
 
-func TestClaudeOptionsCarryUserMcpServers(t *testing.T) {
+func TestUserMcpServersArePersonalOnly(t *testing.T) {
 	for _, name := range []string{"homeassistant", "zoo", "bambuddy-local"} {
-		if _, ok := ClaudeOptions().UserMcpServers[name]; !ok {
-			t.Errorf("laptop options missing MCP server %q", name)
-		}
 		if _, ok := PersonalClaudeOptions().UserMcpServers[name]; !ok {
 			t.Errorf("personal options missing MCP server %q", name)
 		}
 	}
-	if len(CoderClaudeOptions().UserMcpServers) != 0 {
-		t.Error("coder options should carry no MCP servers")
+	for name, opts := range map[string]claude.Options{
+		"desktop and work": ClaudeOptions(),
+		"coder":            CoderClaudeOptions(),
+	} {
+		if len(opts.UserMcpServers) != 0 {
+			t.Errorf("%s options should carry no MCP servers, got %v", name, opts.UserMcpServers)
+		}
 	}
 }
 
