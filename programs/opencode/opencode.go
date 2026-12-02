@@ -1,9 +1,8 @@
-package crush
+package opencode
 
 import (
 	"embed"
 	"fmt"
-	"maps"
 
 	"github.com/eleonorayaya/shizuku/app"
 	"github.com/eleonorayaya/shizuku/pkg"
@@ -13,11 +12,11 @@ import (
 var contents embed.FS
 
 type Options struct {
-	Provider string
-	BaseURL  string
-	APIKey   string
-	Large    string
-	Small    string
+	Provider   string
+	BaseURLEnv string
+	APIKeyEnv  string
+	Model      string
+	Context    int
 }
 
 type App struct {
@@ -29,12 +28,12 @@ func New(opts Options) *App {
 }
 
 func (a *App) Name() string {
-	return "crush"
+	return "opencode"
 }
 
 func (a *App) Install(ctx *app.Context) error {
-	if err := pkg.Install(pkg.Spec{Brew: "charmbracelet/tap/crush", Bin: "crush"}); err != nil {
-		return fmt.Errorf("failed to install crush: %w", err)
+	if err := pkg.Install(pkg.Spec{Brew: "anomalyco/tap/opencode", Bin: "opencode"}); err != nil {
+		return fmt.Errorf("failed to install opencode: %w", err)
 	}
 
 	return nil
@@ -42,29 +41,21 @@ func (a *App) Install(ctx *app.Context) error {
 
 func (a *App) Generate(ctx *app.Context) (*app.GenerateResult, error) {
 	data := map[string]any{
-		"Provider": a.opts.Provider,
-		"BaseURL":  a.opts.BaseURL,
-		"APIKey":   a.opts.APIKey,
-		"Large":    a.opts.Large,
-		"Small":    a.opts.Small,
+		"Provider":   a.opts.Provider,
+		"BaseURLEnv": a.opts.BaseURLEnv,
+		"APIKeyEnv":  a.opts.APIKeyEnv,
+		"Model":      a.opts.Model,
+		"Context":    a.opts.Context,
 	}
 
-	fileMap, err := app.GenerateAppFiles("crush", contents, data, ctx.OutDir)
+	fileMap, err := app.GenerateAppFiles("opencode", contents, data, ctx.OutDir)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate app files: %w", err)
 	}
 
-	if ctx.Styles.Theme.Name != "" {
-		themeFiles, err := writeThemeFiles(ctx.OutDir, ctx.Styles.Theme)
-		if err != nil {
-			return nil, fmt.Errorf("failed to generate theme: %w", err)
-		}
-		maps.Copy(fileMap, themeFiles)
-	}
-
 	return &app.GenerateResult{
 		FileMap: fileMap,
-		DestDir: "~/.config/crush/",
+		DestDir: "~/.config/opencode/",
 	}, nil
 }
 

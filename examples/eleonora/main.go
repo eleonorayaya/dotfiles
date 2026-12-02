@@ -22,7 +22,6 @@ import (
 	"github.com/eleonorayaya/shizuku/programs/bat"
 	"github.com/eleonorayaya/shizuku/programs/buildkite"
 	"github.com/eleonorayaya/shizuku/programs/chrome"
-	"github.com/eleonorayaya/shizuku/programs/crush"
 	"github.com/eleonorayaya/shizuku/programs/datadog"
 	"github.com/eleonorayaya/shizuku/programs/desktoppr"
 	"github.com/eleonorayaya/shizuku/programs/dock"
@@ -37,6 +36,7 @@ import (
 	"github.com/eleonorayaya/shizuku/programs/lsd"
 	"github.com/eleonorayaya/shizuku/programs/mise"
 	"github.com/eleonorayaya/shizuku/programs/notion"
+	"github.com/eleonorayaya/shizuku/programs/opencode"
 	"github.com/eleonorayaya/shizuku/programs/protonpass"
 	"github.com/eleonorayaya/shizuku/programs/protonvpn"
 	"github.com/eleonorayaya/shizuku/programs/rex"
@@ -111,7 +111,7 @@ func main() {
 			),
 			shizuku.WithPrograms(
 				aerospace.New(),
-				crush.New(crush.Options{}),
+				opencode.New(opencode.Options{}),
 				desktoppr.New(),
 				dock.New(),
 				fastfetch.New(),
@@ -159,12 +159,12 @@ func main() {
 				protonpass.New(),
 				protonvpn.New(),
 				vesktop.New(),
-				crush.New(crush.Options{
-					Provider: "homelab",
-					BaseURL:  "$HOMELAB_LLM_URL",
-					APIKey:   "$HOMELAB_LLM_API_KEY",
-					Large:    "qwen3.5-9b",
-					Small:    "qwen3.5-9b",
+				opencode.New(opencode.Options{
+					Provider:   "homelab",
+					BaseURLEnv: "HOMELAB_LLM_URL",
+					APIKeyEnv:  "HOMELAB_LLM_API_KEY",
+					Model:      "qwen3.5-9b",
+					Context:    131072,
 				}),
 				notion.New(notion.Options{DisableClaudeMCP: false}),
 				sketchybar.New(sketchybar.Options{Badges: []string{"Proton Mail", "Vesktop"}}),
