@@ -13,73 +13,95 @@ import (
 	"github.com/eleonorayaya/shizuku/styles/themes"
 )
 
-const hookCommand = `utena hook post-checkout "$@" >/dev/null 2>&1 || :`
+const oldHookCommand = `utena hook post-checkout "$@" >/dev/null 2>&1 || :`
 
 func gitConfigGetAll(t *testing.T, key string) []string {
 	t.Helper()
 	out, err := exec.Command("git", "config", "--global", "--get-all", key).Output()
 	if err != nil {
-		t.Fatalf("git config --get-all %s: %v", key, err)
+		return nil
 	}
 	return strings.Split(strings.TrimSpace(string(out)), "\n")
 }
 
-func TestConfigureGitHook_IsIdempotent(t *testing.T) {
+func setOldGitHook(t *testing.T) {
+	t.Helper()
+	for _, kv := range [][2]string{{"hook.utena.command", oldHookCommand}, {"hook.utena.event", "post-checkout"}} {
+		if out, err := exec.Command("git", "config", "--global", "--add", kv[0], kv[1]).CombinedOutput(); err != nil {
+			t.Fatalf("git config %s: %v: %s", kv[0], err, out)
+		}
+	}
+}
+
+func TestRemoveGitHook_ClearsTheOldHook(t *testing.T) {
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(t.TempDir(), "gitconfig"))
+	setOldGitHook(t)
+
+	if err := removeGitHook(); err != nil {
+		t.Fatalf("removeGitHook: %v", err)
+	}
+
+	for _, key := range []string{"hook.utena.command", "hook.utena.event"} {
+		if got := gitConfigGetAll(t, key); got != nil {
+			t.Errorf("%s = %v, want unset", key, got)
+		}
+	}
+}
+
+func TestRemoveGitHook_SucceedsWhenNothingIsSet(t *testing.T) {
 	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(t.TempDir(), "gitconfig"))
 
 	for range 2 {
-		if err := configureGitHook(); err != nil {
-			t.Fatalf("configureGitHook: %v", err)
+		if err := removeGitHook(); err != nil {
+			t.Fatalf("removeGitHook: %v", err)
 		}
 	}
+}
 
-	if got := gitConfigGetAll(t, "hook.utena.command"); len(got) != 1 || got[0] != hookCommand {
-		t.Fatalf("hook.utena.command = %v", got)
+func TestDropCloneOnOtherBranch(t *testing.T) {
+	cases := map[string]struct {
+		branch   string
+		wantKept bool
+	}{
+		"on next": {branch: "next", wantKept: true},
+		"on main": {branch: "main", wantKept: false},
 	}
-	if got := gitConfigGetAll(t, "hook.utena.event"); len(got) != 1 || got[0] != "post-checkout" {
-		t.Fatalf("hook.utena.event = %v", got)
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			repo := filepath.Join(t.TempDir(), "utena")
+			if out, err := exec.Command("git", "init", "-q", "-b", tc.branch, repo).CombinedOutput(); err != nil {
+				t.Fatalf("git init: %v: %s", err, out)
+			}
+
+			if err := dropCloneOnOtherBranch(repo); err != nil {
+				t.Fatalf("dropCloneOnOtherBranch: %v", err)
+			}
+
+			_, err := os.Stat(repo)
+			if kept := err == nil; kept != tc.wantKept {
+				t.Errorf("clone kept = %v, want %v", kept, tc.wantKept)
+			}
+		})
 	}
 }
 
-func TestConfigureGitHook_CommandHasNoConfigCommentChars(t *testing.T) {
-	if strings.ContainsAny(hookCommand, ";#") {
-		t.Fatalf("hook command contains ; or #: %s", hookCommand)
+func TestDropCloneOnOtherBranch_NoClone(t *testing.T) {
+	if err := dropCloneOnOtherBranch(filepath.Join(t.TempDir(), "missing")); err != nil {
+		t.Fatalf("dropCloneOnOtherBranch: %v", err)
 	}
 }
 
-func TestConfigureGitHook_CheckoutSucceedsWithoutBinary(t *testing.T) {
-	cfg := filepath.Join(t.TempDir(), "gitconfig")
-	t.Setenv("GIT_CONFIG_GLOBAL", cfg)
-
-	if err := configureGitHook(); err != nil {
-		t.Fatalf("configureGitHook: %v", err)
-	}
-
-	gitPath, err := exec.LookPath("git")
+func TestEnvLoadsCompletionAfterCompinit(t *testing.T) {
+	env, err := New(Options{}).Env()
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("Env: %v", err)
 	}
-	binDir := t.TempDir()
-	if err := os.Symlink(gitPath, filepath.Join(binDir, "git")); err != nil {
-		t.Fatal(err)
+	if len(env.PostInitScripts) != 1 || !strings.Contains(env.PostInitScripts[0], "utena completion zsh") {
+		t.Errorf("PostInitScripts = %v", env.PostInitScripts)
 	}
-	t.Setenv("PATH", binDir+":/usr/bin:/bin")
-	if _, err := exec.LookPath("utena"); err == nil {
-		t.Skip("utena binary on PATH")
+	if len(env.InitScripts) != 0 {
+		t.Errorf("InitScripts = %v, want none: completion must load after compinit", env.InitScripts)
 	}
-
-	repo := t.TempDir()
-	run := func(args ...string) {
-		t.Helper()
-		cmd := exec.Command("git", args...)
-		cmd.Dir = repo
-		if out, err := cmd.CombinedOutput(); err != nil {
-			t.Fatalf("git %v: %v: %s", args, err, out)
-		}
-	}
-	run("init", "-q")
-	run("-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "init")
-	run("checkout", "-q", "-b", "x")
 }
 
 func TestGenerate_ThemeHasNoEmptyColors(t *testing.T) {
@@ -212,10 +234,9 @@ func TestGenerate_DaemonBundles(t *testing.T) {
 	}
 }
 
-func TestAgentConfigProvidesShellInit(t *testing.T) {
-	cfg := New(Options{}).AgentConfig()
-	if len(cfg.ShellInitScripts) != 1 || cfg.ShellInitScripts[0] != `eval "$(utena shell-init)"` {
-		t.Errorf("ShellInitScripts = %v", cfg.ShellInitScripts)
+func TestAgentConfigHasNoShellInit(t *testing.T) {
+	if got := New(Options{}).AgentConfig().ShellInitScripts; len(got) != 0 {
+		t.Errorf("ShellInitScripts = %v, want none: utena has no shell-init command", got)
 	}
 }
 
@@ -231,10 +252,11 @@ func TestFollowerInstallSkipsCloneAndBuild(t *testing.T) {
 	}
 }
 
-func TestFollowerSyncWritesDaemonConfigAndGitHook(t *testing.T) {
+func TestFollowerSyncWritesDaemonConfigAndRemovesGitHook(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(home, "gitconfig"))
+	setOldGitHook(t)
 
 	ctx := &app.Context{
 		OutDir: t.TempDir(),
@@ -258,7 +280,7 @@ func TestFollowerSyncWritesDaemonConfigAndGitHook(t *testing.T) {
 	if strings.Contains(string(raw), "follower") {
 		t.Errorf("daemon.json should not carry the follower option: %s", raw)
 	}
-	if got := gitConfigGetAll(t, "hook.utena.command"); len(got) != 1 || got[0] != hookCommand {
-		t.Fatalf("hook.utena.command = %v", got)
+	if got := gitConfigGetAll(t, "hook.utena.command"); got != nil {
+		t.Errorf("hook.utena.command = %v, want unset", got)
 	}
 }

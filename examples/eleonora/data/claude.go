@@ -40,12 +40,10 @@ func ClaudeOptions() claude.Options {
 		ClaudeMD: claudeMD,
 		Marketplaces: map[string]app.Marketplace{
 			"eleonorayaya-claude-code": {Repo: "eleonorayaya/claude-plugins"},
-			"utena":                    {Repo: "eleonorayaya/utena"},
 		},
 		AlwaysOnPlugins: []string{
 			"better-claude@eleonorayaya-claude-code",
 			"git-workflows@eleonorayaya-claude-code",
-			"utena-claude@utena",
 		},
 		Mods: []app.Mod{
 			claude.PillFooter(claude.PillFooterOptions{
