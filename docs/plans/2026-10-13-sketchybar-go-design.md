@@ -2,6 +2,8 @@
 
 Status: implemented; calendar/meetings deferred.
 
+The Utena item and the session chips were removed with the old utena, and the pet no longer reacts to agents.
+
 ## Decisions
 
 - **Language: pure Go daemon.** `shizuku bar run` is the sketchybar config. `sketchybarrc` sources `shizuku.zshenv` for `PATH` and `exec`s it. No cgo, so releases stay `CGO_ENABLED=0`.
@@ -31,7 +33,6 @@ Chosen from a moodboard of pastel and kawaii bars. Each group of items sits in i
 | ♥ (left) | decorative heart | — |
 | ✿ n | current AeroSpace workspace only, raspberry | aerospace triggers, `aerospace list-workspaces --focused` |
 | front app | app-font icon + lowercase name | `front_app_switched` |
-| Utena (left) | `˚ ₊ session ₊ ˚` | `/sessions` + activation long-poll |
 | kaomoji (center) | reacting face | 5s; priority sleepy (0–6h) > lost (offline) > flustered (CPU ≥ 80% twice) > sparkly (new unread, 5 min) > happy |
 | badges | app-font icons with raspberry count bubbles; "•" renders as a dot; hidden at zero | `lsappinfo` Dock badge, 15s |
 | connect | Wi-Fi / wired / offline icon + Bluetooth icon (faded when off); Bluetooth click opens paired devices | `route`, `ipconfig`, `blueutil`, 5s |
@@ -48,8 +49,7 @@ The Dock is hidden for good (a separate `dock` app sets autohide and a 1000s rev
 
 | Island | Contents | Source / update |
 |---|---|---|
-| sessions (left) | live Utena sessions (active/creating/pending/completed); one pip per Claude agent: ● working, ○ idle/done, ✦ ready for review or needs attention; names truncated, overflow shown as `+N` | `GET /sessions`, 3s; click → `PUT /sessions/{id}/activate`; hover → outline + agent popup; bounce when an agent finishes |
-| pet's room (center) | pixel Sylveon rendered to PNG by the daemon: blinks, strolls with a walk cycle, naps (idle > 5 min or 0–6h), hops when an agent finishes, waves when one needs attention | 1s tick; `ioreg` idle check every 10s |
+| pet's room (center) | pixel Sylveon rendered to PNG by the daemon: blinks, strolls with a walk cycle, naps (idle > 5 min or 0–6h) | 1s tick; `ioreg` idle check every 10s |
 | workspaces (right) | tiles for the workspaces on that monitor with app icons; each monitor's visible space highlighted | aerospace triggers; click → `aerospace workspace`; hover tint |
 
 The shelf is centered in the bottom window gap (`styles.Gaps.OuterBottom`, now 64pt). Sketchybar applies a bottom bar's `y_offset` twice, so the offset is `(gap − height) / 4`. It hides on monitors whose gap override is too small to fit it (the built-in display).
@@ -60,5 +60,4 @@ The shelf is centered in the bottom window gap (`styles.Gaps.OuterBottom`, now 6
 - **Meeting item.** It should appear 15 minutes before a meeting, stay until the meeting ends, and click to join. It needs an EventKit reader (a small Swift helper was proposed). The clock click opens Calendar for now.
 - **Calendar popup** on the clock.
 - **Wi-Fi SSID.** macOS redacts it without Location permission.
-- **Bigger Utena integration.**
 - **Per-workspace app icons** (sketchybar-app-font). Workspaces keep the fixed icon map for now.
