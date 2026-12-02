@@ -47,6 +47,8 @@ tasks:
     sources:
       - "{{.GO_SOURCES}}"
       - "*.go"
+      - "{agents,programs,languages}/**/contents/**/*"
+      - "**/testdata/**/*"
     cmds:
       - go test {{.CLI_ARGS}} ./...
   install:
