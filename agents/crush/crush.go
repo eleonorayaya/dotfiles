@@ -40,7 +40,7 @@ func (a *App) Install(ctx *app.Context) error {
 	return nil
 }
 
-func (a *App) Generate(ctx *app.Context) (*app.GenerateResult, error) {
+func (a *App) Generate(ctx *app.Context, agents app.AgentContext) (*app.GenerateResult, error) {
 	data := map[string]any{
 		"Provider": a.opts.Provider,
 		"BaseURL":  a.opts.BaseURL,
@@ -68,8 +68,8 @@ func (a *App) Generate(ctx *app.Context) (*app.GenerateResult, error) {
 	}, nil
 }
 
-func (a *App) Sync(ctx *app.Context) error {
-	result, err := a.Generate(ctx)
+func (a *App) Sync(ctx *app.Context, agents app.AgentContext) error {
+	result, err := a.Generate(ctx, agents)
 	if err != nil {
 		return err
 	}

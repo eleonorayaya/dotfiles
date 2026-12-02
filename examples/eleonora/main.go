@@ -8,6 +8,7 @@ import (
 
 	shizuku "github.com/eleonorayaya/shizuku"
 	"github.com/eleonorayaya/shizuku/agents/claude"
+	"github.com/eleonorayaya/shizuku/agents/crush"
 	"github.com/eleonorayaya/shizuku/examples/eleonora/data"
 	"github.com/eleonorayaya/shizuku/languages/golang"
 	"github.com/eleonorayaya/shizuku/languages/python"
@@ -22,7 +23,6 @@ import (
 	"github.com/eleonorayaya/shizuku/programs/bat"
 	"github.com/eleonorayaya/shizuku/programs/buildkite"
 	"github.com/eleonorayaya/shizuku/programs/chrome"
-	"github.com/eleonorayaya/shizuku/programs/crush"
 	"github.com/eleonorayaya/shizuku/programs/datadog"
 	"github.com/eleonorayaya/shizuku/programs/desktoppr"
 	"github.com/eleonorayaya/shizuku/programs/dock"
@@ -122,7 +122,6 @@ func newBuilder() *shizuku.Builder {
 			),
 			shizuku.WithPrograms(
 				aerospace.New(),
-				crush.New(crush.Options{}),
 				desktoppr.New(),
 				dock.New(),
 				fastfetch.New(),
@@ -142,6 +141,7 @@ func newBuilder() *shizuku.Builder {
 			),
 			shizuku.WithAgents(
 				claude.New(data.ClaudeOptions()),
+				crush.New(crush.Options{}),
 			),
 		),
 		shizuku.WithProfile("work",
@@ -169,6 +169,11 @@ func newBuilder() *shizuku.Builder {
 				protonpass.New(),
 				protonvpn.New(),
 				vesktop.New(),
+				notion.New(notion.Options{DisableClaudeMCP: false}),
+				sketchybar.New(sketchybar.Options{Badges: []string{"Proton Mail", "Vesktop"}}),
+			),
+			shizuku.WithAgents(
+				claude.New(data.PersonalClaudeOptions()),
 				crush.New(crush.Options{
 					Provider: "homelab",
 					BaseURL:  "$HOMELAB_LLM_URL",
@@ -176,11 +181,6 @@ func newBuilder() *shizuku.Builder {
 					Large:    "qwen3.5-9b",
 					Small:    "qwen3.5-9b",
 				}),
-				notion.New(notion.Options{DisableClaudeMCP: false}),
-				sketchybar.New(sketchybar.Options{Badges: []string{"Proton Mail", "Vesktop"}}),
-			),
-			shizuku.WithAgents(
-				claude.New(data.PersonalClaudeOptions()),
 			),
 		),
 	)
