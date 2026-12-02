@@ -20,6 +20,12 @@ func (a *App) Install(ctx *app.Context) error {
 
 func (a *App) AgentConfig() app.AgentConfig {
 	return app.AgentConfig{
+		DefaultOffPlugins: []string{
+			"swift-lsp@claude-plugins-official",
+		},
+		Marketplaces: map[string]app.Marketplace{
+			"claude-plugins-official": {Repo: "anthropics/claude-plugins-official"},
+		},
 		AllowedBashCommands: []string{
 			"swift build:*",
 		},

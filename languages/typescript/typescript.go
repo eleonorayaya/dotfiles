@@ -38,7 +38,7 @@ func (a *App) AgentConfig() app.AgentConfig {
 	}
 
 	return app.AgentConfig{
-		Plugins: []string{
+		DefaultOffPlugins: []string{
 			"typescript-lsp@claude-plugins-official",
 		},
 		Marketplaces: map[string]app.Marketplace{

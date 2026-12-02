@@ -15,7 +15,6 @@ var contents embed.FS
 
 type Options struct {
 	Remote bool
-	Picker string
 }
 
 type App struct {
@@ -57,8 +56,6 @@ func (a *App) Generate(ctx *app.Context) (*app.GenerateResult, error) {
 		"Colors":     ctx.Styles.Theme.Colors,
 		"Dark":       ctx.Styles.Theme.Type == "dark",
 		"Background": ctx.Styles.TerminalBackground(),
-		"Remote":     a.opts.Remote,
-		"Picker":     a.opts.Picker,
 	}, ctx.OutDir)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate app files: %w", err)

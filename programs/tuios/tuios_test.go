@@ -50,7 +50,6 @@ func TestGenerateConfigUsesThemeColors(t *testing.T) {
 		`border_focused_color = "` + c.Primary + `"`,
 		`bg = "` + c.Selection + `"`,
 		`cursor_bg = "` + c.Cursor + `"`,
-		`-d "{\"session_name\":\"$TUIOS_SESSION_ID\"}"`,
 	} {
 		if !strings.Contains(config, want) {
 			t.Errorf("expected config to contain %s", want)
@@ -86,30 +85,21 @@ func generateConfigInPlace(t *testing.T, opts Options) string {
 	return string(data)
 }
 
-func TestGenerateConfigKeepsAfterAttachHookLocally(t *testing.T) {
-	config := generateConfig(t, Options{})
+func TestGenerateConfigHasNoOldUtenaBindings(t *testing.T) {
+	for _, opts := range []Options{{}, {Remote: true}} {
+		config := generateConfig(t, opts)
 
-	if !strings.Contains(config, "right = [\"notifications\", \"clock\"]\n\n[hooks]\nafter-attach = '''curl") {
-		t.Error("expected the after-attach hook to follow the dock section")
-	}
-	if !strings.HasSuffix(config, "/mux/hooks/client-session-changed'''\n") {
-		t.Errorf("unexpected config tail %q", config[len(config)-80:])
-	}
-}
-
-func TestGenerateRemoteConfig(t *testing.T) {
-	config := generateConfig(t, Options{Remote: true})
-
-	if !strings.Contains(config, "[daemon]\nresume_agents = \"auto\"\n") {
-		t.Error(`expected remote config to keep resume_agents = "auto"`)
-	}
-	for _, unwanted := range []string{"[hooks]", "localhost:3333", "&#", "&quot;"} {
-		if strings.Contains(config, unwanted) {
-			t.Errorf("expected remote config to not contain %s", unwanted)
+		for _, unwanted := range []string{"prefix+p", "utena", "UTENA_POPUP", "[hooks]", "localhost:3333", "&#", "&quot;"} {
+			if strings.Contains(config, unwanted) {
+				t.Errorf("expected config (remote=%v) to not contain %s, got:\n%s", opts.Remote, unwanted, config)
+			}
 		}
-	}
-	if !strings.HasSuffix(config, "right = [\"notifications\", \"clock\"]\n") {
-		t.Errorf("unexpected remote config tail %q", config[len(config)-80:])
+		if !strings.Contains(config, "[daemon]\nresume_agents = \"auto\"\n") {
+			t.Errorf("expected config (remote=%v) to keep resume_agents = \"auto\"", opts.Remote)
+		}
+		if !strings.HasSuffix(config, "right = [\"notifications\", \"clock\"]\n") {
+			t.Errorf("unexpected config tail %q", config[len(config)-80:])
+		}
 	}
 }
 
@@ -124,56 +114,6 @@ func TestGenerateConfigPrefersZsh(t *testing.T) {
 func TestRemoteInstallIsNoop(t *testing.T) {
 	if err := New(Options{Remote: true}).Install(&app.Context{}); err != nil {
 		t.Fatalf("unexpected error: %v", err)
-	}
-}
-
-const pickerCommand = "$HOME/.local/bin/utena picker --app-id com.example.term --title utena-picker -- /opt/term --title utena-picker -o a=b+c"
-
-const pickerBinding = `[[keybindings.command]]
-key = "prefix+p"
-type = "shell"
-command = '''` + pickerCommand + `'''
-description = "utena sessions"
-`
-
-const popupBinding = `[[keybindings.command]]
-key = "prefix+p"
-type = "popup"
-command = "UTENA_POPUP=1 $HOME/.local/bin/utena"
-description = "utena sessions"
-`
-
-func TestGenerateConfigWithPickerUsesShellBinding(t *testing.T) {
-	config := generateConfig(t, Options{Picker: pickerCommand})
-
-	if !strings.Contains(config, "start_in_terminal_mode = true\n\n"+pickerBinding+"\n[[keybindings.command]]\nkey = \"prefix+n\"") {
-		t.Errorf("expected the picker shell binding, got:\n%s", config)
-	}
-	for _, unwanted := range []string{`type = "popup"`, "UTENA_POPUP", "&#", "&quot;"} {
-		if strings.Contains(config, unwanted) {
-			t.Errorf("expected picker config to not contain %s", unwanted)
-		}
-	}
-}
-
-func TestGenerateConfigWithoutPickerKeepsPopup(t *testing.T) {
-	config := generateConfig(t, Options{})
-
-	if !strings.Contains(config, "start_in_terminal_mode = true\n\n"+popupBinding+"\n[[keybindings.command]]\nkey = \"prefix+n\"") {
-		t.Errorf("expected the popup binding, got:\n%s", config)
-	}
-}
-
-func TestGenerateRemoteConfigHasNoSessionPicker(t *testing.T) {
-	for _, opts := range []Options{{Remote: true}, {Remote: true, Picker: pickerCommand}} {
-		config := generateConfig(t, opts)
-
-		if strings.Contains(config, "prefix+p") {
-			t.Errorf("expected remote config to not bind prefix+p, got:\n%s", config)
-		}
-		if !strings.Contains(config, "start_in_terminal_mode = true\n\n[[keybindings.command]]\nkey = \"prefix+n\"") {
-			t.Errorf("unexpected remote keybindings:\n%s", config)
-		}
 	}
 }
 
@@ -202,7 +142,7 @@ connect_timeout = "10s"
 	for _, want := range []string{
 		"[hosts.build]\naddress = \"build.example\"\nssh_options = [\"-A\"]\n",
 		"[hosts.\"*\"]\nconnect_timeout = \"10s\"\n",
-		"/mux/hooks/client-session-changed'''\n\n[hosts]\n",
+		"right = [\"notifications\", \"clock\"]\n\n[hosts]\n",
 	} {
 		if !strings.Contains(config, want) {
 			t.Errorf("expected config to contain %q, got:\n%s", want, config)

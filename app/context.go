@@ -48,6 +48,7 @@ type Hook struct {
 
 type AgentConfig struct {
 	Plugins                 []string
+	DefaultOffPlugins       []string
 	Marketplaces            map[string]Marketplace
 	DisabledMcpJsonServers  []string
 	AllowedBashCommands     []string
@@ -59,8 +60,6 @@ type AgentConfig struct {
 	Hooks                   []Hook
 	BashCommandPrefix       string
 	ShellInitScripts        []string
-	Bundles                 map[string]Bundle
-	McpServers              map[string]map[string]any
 	UserMcpServers          map[string]map[string]any
 }
 

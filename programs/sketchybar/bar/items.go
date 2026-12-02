@@ -17,5 +17,5 @@ func Items(cfg Config, runner Runner) []Item {
 	if len(cfg.Badges) > 0 {
 		items = append(items, NewBadges(runner, c, cfg.Badges, mood))
 	}
-	return append(items, NewUtena(utenaURL, c))
+	return items
 }

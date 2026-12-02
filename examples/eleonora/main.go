@@ -97,7 +97,6 @@ func main() {
 		shizuku.WithProfile("coder",
 			shizuku.WithPrograms(
 				tuios.New(tuios.Options{Remote: true}),
-				utena.New(data.CoderUtena()),
 			),
 			shizuku.WithAgents(
 				claude.New(data.CoderClaudeOptions()),
@@ -119,7 +118,7 @@ func main() {
 				glow.New(),
 				helix.New(helix.Options{Steel: true}),
 				jankyborders.New(),
-				kitty.New(kitty.Options{OpenURLWith: data.UtenaOpen()}),
+				kitty.New(),
 				kubernetes.New(),
 				notion.New(notion.Options{DisableClaudeMCP: true}),
 				rex.New(),
@@ -127,8 +126,8 @@ func main() {
 				sketchybar.New(sketchybar.Options{}),
 				terminalbrowser.New(),
 				terraform.New(),
-				tuios.New(tuios.Options{Picker: data.UtenaPicker()}),
-				utena.New(data.Utena("")),
+				tuios.New(tuios.Options{}),
+				utena.New(),
 			),
 			shizuku.WithAgents(
 				claude.New(data.ClaudeOptions()),
@@ -146,7 +145,6 @@ func main() {
 				datadog.New(),
 				mise.New(),
 				sketchybar.New(sketchybar.Options{Badges: []string{"Mail", "Slack"}}),
-				utena.New(data.Utena("chrome-applescript")),
 			),
 		),
 		shizuku.WithProfile("personal",
@@ -157,7 +155,6 @@ func main() {
 			),
 			shizuku.WithPrograms(
 				firefox.New(),
-				utena.New(data.Utena("firefox")),
 				protonpass.New(),
 				protonvpn.New(),
 				vesktop.New(),

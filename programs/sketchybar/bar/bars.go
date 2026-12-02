@@ -15,7 +15,7 @@ const (
 	topBarHeight    = 40
 	bottomBarHeight = 44
 
-	MinShelfGap = bottomBarHeight
+	MinBottomGap = bottomBarHeight
 
 	centerDivisor       = 2
 	bottomOffsetDivisor = centerDivisor * 2
