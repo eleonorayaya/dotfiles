@@ -1,24 +1,45 @@
 package data
 
 import (
+	"github.com/eleonorayaya/shizuku/agents/claude"
 	"slices"
 	"strings"
 	"testing"
 )
 
-func TestCoderClaudeOptionsRegisterBundleMarketplaces(t *testing.T) {
+func TestCoderClaudeOptionsRegisterPluginMarketplaces(t *testing.T) {
 	opts := CoderClaudeOptions()
-	plugins := append([]string{}, opts.AlwaysOnPlugins...)
-	for _, b := range Bundles() {
-		plugins = append(plugins, b.Plugins...)
-	}
-	for _, p := range plugins {
+	for _, p := range append(slices.Clone(opts.AlwaysOnPlugins), opts.DefaultOffPlugins...) {
 		_, marketplace, ok := strings.Cut(p, "@")
 		if !ok {
 			t.Fatalf("plugin %q has no marketplace", p)
 		}
 		if _, ok := opts.Marketplaces[marketplace]; !ok {
 			t.Errorf("marketplace %q for %s is not registered", marketplace, p)
+		}
+	}
+}
+
+func TestBubbleteaTuiIsDefaultOff(t *testing.T) {
+	opts := ClaudeOptions()
+	const id = "bubbletea-tui@eleonorayaya-claude-code"
+	if !slices.Contains(opts.DefaultOffPlugins, id) || slices.Contains(opts.AlwaysOnPlugins, id) {
+		t.Errorf("expected %s default-off and not always-on", id)
+	}
+}
+
+func TestUserMcpServersArePersonalOnly(t *testing.T) {
+	for _, name := range []string{"homeassistant", "zoo", "bambuddy-local"} {
+		if _, ok := PersonalClaudeOptions().UserMcpServers[name]; !ok {
+			t.Errorf("personal options missing MCP server %q", name)
+		}
+	}
+	for name, opts := range map[string]claude.Options{
+		"desktop and work": ClaudeOptions(),
+		"coder":            CoderClaudeOptions(),
+	} {
+		if len(opts.UserMcpServers) != 0 {
+			t.Errorf("%s options should carry no MCP servers, got %v", name, opts.UserMcpServers)
 		}
 	}
 }

@@ -1,20 +1,16 @@
 package utena
 
 import (
-	"embed"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 
 	"github.com/eleonorayaya/shizuku/app"
 	"github.com/eleonorayaya/shizuku/util"
 )
-
-//go:embed all:contents
-var contents embed.FS
 
 const (
 	repoURL  = "https://github.com/eleonorayaya/utena"
@@ -26,19 +22,10 @@ const (
 	completionInit = `if command -v utena >/dev/null 2>&1; then source <(utena completion zsh); fi`
 )
 
-type Options struct {
-	Browser    string
-	Follower   bool
-	Bundles    map[string]app.Bundle
-	McpServers map[string]map[string]any
-}
+type App struct{}
 
-type App struct {
-	opts Options
-}
-
-func New(opts Options) *App {
-	return &App{opts: opts}
+func New() *App {
+	return &App{}
 }
 
 func (a *App) Name() string {
@@ -46,10 +33,6 @@ func (a *App) Name() string {
 }
 
 func (a *App) Install(ctx *app.Context) error {
-	if a.opts.Follower {
-		return nil
-	}
-
 	if err := dropCloneOnOtherBranch("~/" + cloneDir); err != nil {
 		return err
 	}
@@ -93,75 +76,9 @@ func (a *App) Env() (*app.EnvSetup, error) {
 	return &app.EnvSetup{PostInitScripts: []string{completionInit}}, nil
 }
 
-func (a *App) Generate(ctx *app.Context) (*app.GenerateResult, error) {
-	colors := ctx.Styles.Theme.Colors
-	data := map[string]any{
-		"Primary":               colors.Primary,
-		"PrimaryVariant":        colors.PrimaryVariant,
-		"Secondary":             colors.Secondary,
-		"Tertiary":              colors.Tertiary,
-		"SurfaceVariant":        colors.SurfaceVariant,
-		"SurfaceHighlight":      colors.SurfaceHighlight,
-		"Selection":             colors.Selection,
-		"TextOnSurface":         colors.TextOnSurface,
-		"TextOnSurfaceEmphasis": colors.TextOnSurfaceEmphasis,
-		"TextOnSurfaceVariant":  colors.TextOnSurfaceVariant,
-		"TextOnSurfaceMuted":    colors.TextOnSurfaceMuted,
-		"TextOnPrimary":         colors.TextOnPrimary,
-		"Blue":                  colors.Palette.Blue,
-		"BrightMagenta":         colors.Palette.BrightMagenta,
-		"Green":                 colors.Palette.Green,
-		"BrightYellow":          colors.Palette.BrightYellow,
-		"Path":                  colors.Path,
-		"Error":                 colors.Error,
-	}
-
-	fileMap, err := app.GenerateAppFiles("utena", contents, data, ctx.OutDir)
-	if err != nil {
-		return nil, fmt.Errorf("failed to generate utena files: %w", err)
-	}
-
-	daemonPath := filepath.Join(ctx.OutDir, "utena", "daemon.json")
-	if err := util.WriteJSON(daemonPath, a.daemonConfig()); err != nil {
-		return nil, fmt.Errorf("failed to write daemon.json: %w", err)
-	}
-	fileMap["daemon.json"] = daemonPath
-
-	return &app.GenerateResult{
-		FileMap: fileMap,
-		DestDir: "~/.config/utena/",
-	}, nil
-}
-
-type daemonConfig struct {
-	Browser    string                    `json:"browser,omitempty"`
-	Bundles    map[string]app.Bundle     `json:"bundles,omitempty"`
-	McpServers map[string]map[string]any `json:"mcp_servers,omitempty"`
-}
-
-func (a *App) daemonConfig() daemonConfig {
-	return daemonConfig{
-		Browser:    a.opts.Browser,
-		Bundles:    a.opts.Bundles,
-		McpServers: a.opts.McpServers,
-	}
-}
-
-func (a *App) AgentConfig() app.AgentConfig {
-	return app.AgentConfig{
-		Bundles:    a.opts.Bundles,
-		McpServers: a.opts.McpServers,
-	}
-}
-
 func (a *App) Sync(ctx *app.Context) error {
-	result, err := a.Generate(ctx)
-	if err != nil {
-		return err
-	}
-
-	if err := app.SyncAppFiles(result.FileMap, result.DestDir); err != nil {
-		return fmt.Errorf("failed to sync utena files: %w", err)
+	if err := removeOrphans(); err != nil {
+		return fmt.Errorf("failed to remove the old utena config: %w", err)
 	}
 
 	if err := removeGitHook(); err != nil {
@@ -183,6 +100,19 @@ func removeGitHook() error {
 		}
 		if err != nil {
 			return fmt.Errorf("failed to unset %s: %s: %w", key, string(output), err)
+		}
+	}
+	return nil
+}
+
+func removeOrphans() error {
+	for _, name := range []string{"daemon.json", "theme.json"} {
+		path, err := util.NormalizeFilePath("~/.config/utena/" + name)
+		if err != nil {
+			return fmt.Errorf("failed to resolve %s: %w", name, err)
+		}
+		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("failed to remove orphaned %s: %w", path, err)
 		}
 	}
 	return nil

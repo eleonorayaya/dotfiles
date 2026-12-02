@@ -930,13 +930,13 @@ func TestMergeSettingsWritesDefaultModeUnderPermissions(t *testing.T) {
 	}
 }
 
-func TestMergeSettingsDisablesBundledPlugins(t *testing.T) {
+func TestMergeSettingsDisablesDefaultOffPlugins(t *testing.T) {
 	fakeHome := t.TempDir()
 	t.Setenv("HOME", fakeHome)
 	existing := map[string]any{
 		"enabledPlugins": map[string]any{
-			"cc-toolkit@m": true,
-			"unmanaged@m":  true,
+			"gopls-lsp@claude-plugins-official": true,
+			"unmanaged@m":                       true,
 		},
 	}
 	if err := util.WriteJSONMap(filepath.Join(fakeHome, ".claude", "settings.json"), existing); err != nil {
@@ -944,20 +944,15 @@ func TestMergeSettingsDisablesBundledPlugins(t *testing.T) {
 	}
 
 	opts := testOptions()
-	opts.Mods = []app.Mod{{Name: "pill-footer"}}
-	a := New(opts)
+	opts.DefaultOffPlugins = []string{"bubbletea-tui@test-marketplace"}
 	ctx := app.AgentContext{
 		AgentConfigs: []app.AgentConfig{
-			{Plugins: []string{"gopls-lsp@claude-plugins-official", "terminal-browser@tb"}},
-			{Bundles: map[string]app.Bundle{
-				"go":         {Plugins: []string{"gopls-lsp@claude-plugins-official", "always-on@test-marketplace"}},
-				"claude-dev": {Plugins: []string{"cc-toolkit@m", "pill-footer@pill-footer"}},
-				"homelab":    {McpServers: []string{"homeassistant"}},
-			}},
+			{DefaultOffPlugins: []string{"gopls-lsp@claude-plugins-official", "needed@m"}},
+			{Plugins: []string{"needed@m"}},
 		},
 	}
 
-	resultPath, err := a.mergeSettings(t.TempDir(), styles.Theme{}, ctx)
+	resultPath, err := New(opts).mergeSettings(t.TempDir(), styles.Theme{}, ctx)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -969,10 +964,9 @@ func TestMergeSettingsDisablesBundledPlugins(t *testing.T) {
 
 	want := map[string]any{
 		"gopls-lsp@claude-plugins-official": false,
-		"cc-toolkit@m":                      false,
+		"bubbletea-tui@test-marketplace":    false,
+		"needed@m":                          true,
 		"always-on@test-marketplace":        true,
-		"pill-footer@pill-footer":           true,
-		"terminal-browser@tb":               true,
 		"unmanaged@m":                       true,
 	}
 	for id, v := range want {
@@ -1065,7 +1059,7 @@ func TestMergeSettingsRemoteLeavesSandboxAndConnectors(t *testing.T) {
 	opts.Remote = true
 	ctx := app.AgentContext{AgentConfigs: []app.AgentConfig{
 		{SandboxAllowedDomains: []string{"example.com"}},
-		{Bundles: map[string]app.Bundle{"go": {Plugins: []string{"go@go-skills"}}}},
+		{Plugins: []string{"go@go-skills"}},
 	}}
 	resultPath, err := New(opts).mergeSettings(t.TempDir(), styles.Theme{}, ctx)
 	if err != nil {
@@ -1083,7 +1077,7 @@ func TestMergeSettingsRemoteLeavesSandboxAndConnectors(t *testing.T) {
 		t.Errorf("disableClaudeAiConnectors = %v, want existing value untouched", settings["disableClaudeAiConnectors"])
 	}
 	plugins, _ := settings["enabledPlugins"].(map[string]any)
-	if plugins["go@go-skills"] != false || plugins["always-on@test-marketplace"] != true {
+	if plugins["go@go-skills"] != true || plugins["always-on@test-marketplace"] != true {
 		t.Errorf("enabledPlugins = %v", plugins)
 	}
 	known, _ := settings["extraKnownMarketplaces"].(map[string]any)
@@ -1144,7 +1138,7 @@ func TestRemoteSyncLeavesGlobalConfigAlone(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	globalPath := filepath.Join(home, ".claude.json")
-	seed := `{"mcpServers":{"homeassistant":{}}}`
+	seed := `{"mcpServers":{"keep":{}}}`
 	if err := os.WriteFile(globalPath, []byte(seed), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -1152,8 +1146,9 @@ func TestRemoteSyncLeavesGlobalConfigAlone(t *testing.T) {
 	opts := testOptions()
 	opts.Remote = true
 	opts.GlobalConfig = map[string]any{"leftArrowOpensAgents": false}
+	opts.UserMcpServers = map[string]map[string]any{"zoo": {"type": "stdio"}}
 	agents := app.AgentContext{AgentConfigs: []app.AgentConfig{
-		{McpServers: map[string]map[string]any{"homeassistant": {"type": "http"}}},
+		{UserMcpServers: map[string]map[string]any{"homeassistant": {"type": "http"}}},
 	}}
 	if err := New(opts).Sync(&app.Context{OutDir: t.TempDir()}, agents); err != nil {
 		t.Fatalf("Sync: %v", err)

@@ -22,7 +22,6 @@ const (
 	petBracket        = "petroom"
 	petPixel          = 5
 	petIdleNap        = 5 * time.Minute
-	petHopFor         = 4 * time.Second
 	petTick           = time.Second
 	petBlinkGap       = 6
 	petRoam           = 72
@@ -31,7 +30,6 @@ const (
 	petWalkSteps      = 3
 	petStepGap        = 250 * time.Millisecond
 	petWalkFrames     = 45
-	petHopHeight      = 10
 	petNightUntilHour = 6
 	petIdleCheckTicks = 10
 	petImageScale     = "0.5"
@@ -77,7 +75,6 @@ func petFrames() map[string][]string {
 		"awake":  petBase,
 		"blink":  closed,
 		"sleep":  withRows(closed, map[int]string{7: "ckcccccccckc"}),
-		"wave":   withRows(petBase, map[int]string{8: "RccccccccccR", 9: "R.R.cccc.R.R", 10: "....cccc...."}),
 		"walk1r": stepA,
 		"walk2r": stepB,
 		"walk1l": mirrored(stepA),
@@ -155,14 +152,13 @@ func writePetFrames(dir string) (map[string]string, error) {
 type Pet struct {
 	runner Runner
 	colors Colors
-	shelf  *Shelf
 	frames map[string]string
 	idle   time.Duration
 	reset  atomic.Bool
 }
 
-func NewPet(runner Runner, colors Colors, shelf *Shelf) *Pet {
-	return &Pet{runner: runner, colors: colors, shelf: shelf}
+func NewPet(runner Runner, colors Colors) *Pet {
+	return &Pet{runner: runner, colors: colors}
 }
 
 func petPadding(pos int) []string {
@@ -209,33 +205,25 @@ func (p *Pet) Setup(ctx context.Context, b *Batch) error {
 }
 
 func (p *Pet) Stream(ctx context.Context, updates chan<- Update) {
-	ticks, lastFrame, hopped, pos := 0, "", time.Time{}, petHome
+	ticks, lastFrame, pos := 0, "", petHome
 	for ctx.Err() == nil {
 		ticks++
 		if p.reset.Swap(false) {
 			lastFrame, pos = "", petHome
 		}
-		urgent, finishedAt := p.shelf.snapshot()
 		idle := p.userIdle(ctx, ticks)
-		frame := frameFor(ticks, urgent, idle, time.Now())
-		hop := time.Since(finishedAt) < petHopFor && finishedAt.After(hopped)
-		if hop {
-			hopped = finishedAt
-		}
-		if frame != "sleep" && !urgent && ticks%petStroll == 0 {
+		frame := frameFor(ticks, idle, time.Now())
+		if frame != "sleep" && ticks%petStroll == 0 {
 			if target := rand.IntN(petRoam + 1); target != pos {
 				p.stroll(ctx, updates, pos, target, frame)
 				pos, lastFrame = target, frame
 			}
 		}
-		if frame != lastFrame || hop {
+		if frame != lastFrame {
 			lastFrame = frame
 			send(ctx, updates, func(b *Batch) {
 				b.Set(petItem, P("background.image", p.frames[frame]))
 				b.Set(petZzzItem, onOff("drawing", frame == "sleep"))
-				if hop {
-					b.Bounce(petItem, petHopHeight)
-				}
 			})
 		}
 		sleep(ctx, petTick)
@@ -266,13 +254,8 @@ func (p *Pet) resetCache() {
 	p.reset.Store(true)
 }
 
-func frameFor(tick int, urgent bool, idle time.Duration, now time.Time) string {
+func frameFor(tick int, idle time.Duration, now time.Time) string {
 	switch {
-	case urgent:
-		if tick%2 == 0 {
-			return "wave"
-		}
-		return "awake"
 	case now.Hour() < petNightUntilHour || idle >= petIdleNap:
 		return "sleep"
 	case tick%petBlinkGap == 0:

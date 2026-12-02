@@ -43,7 +43,7 @@ func (a *App) Install(ctx *app.Context) error {
 
 func (a *App) AgentConfig() app.AgentConfig {
 	return app.AgentConfig{
-		Plugins: []string{
+		DefaultOffPlugins: []string{
 			"gopls-lsp@claude-plugins-official",
 		},
 		Marketplaces: map[string]app.Marketplace{

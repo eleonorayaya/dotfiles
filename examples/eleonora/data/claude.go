@@ -2,7 +2,6 @@ package data
 
 import (
 	_ "embed"
-	"maps"
 	"slices"
 	"strings"
 
@@ -16,6 +15,7 @@ var claudeMD string
 func PersonalClaudeOptions() claude.Options {
 	opts := ClaudeOptions()
 	opts.DisableClaudeAiConnectors = true
+	opts.UserMcpServers = McpServers()
 	return opts
 }
 
@@ -27,10 +27,6 @@ func CoderClaudeOptions() claude.Options {
 	opts.SandboxAllowWrite = nil
 	opts.AllowedBashCommands = slices.DeleteFunc(slices.Clone(opts.AllowedBashCommands), func(c string) bool {
 		return strings.HasPrefix(c, "brew ")
-	})
-	opts.Marketplaces = maps.Clone(opts.Marketplaces)
-	maps.Copy(opts.Marketplaces, map[string]app.Marketplace{
-		"claude-plugins-official": {Repo: "anthropics/claude-plugins-official"},
 	})
 	return opts
 }
@@ -44,6 +40,9 @@ func ClaudeOptions() claude.Options {
 		AlwaysOnPlugins: []string{
 			"better-claude@eleonorayaya-claude-code",
 			"git-workflows@eleonorayaya-claude-code",
+		},
+		DefaultOffPlugins: []string{
+			"bubbletea-tui@eleonorayaya-claude-code",
 		},
 		Mods: []app.Mod{
 			claude.PillFooter(claude.PillFooterOptions{
