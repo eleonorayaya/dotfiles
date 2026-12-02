@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Shizuku is a Go library for managing dotfiles. It generates files from templates, downloads remote resources, and syncs everything to the appropriate destinations. Consumers compose their own personal binary by instantiating a `shizuku.Builder`, registering apps from the shared library (or their own), and supplying their own user data.
 
-Apps are organized into three categories — `languages/` (toolchains), `programs/` (regular programs), and `agents/` (agentic coding tools) — and synced in that order so later categories can consume outputs from earlier ones.
+Apps are organized into three categories — `languages/` (toolchains), `programs/` (regular programs), and `agents/` (agentic coding tools: `claude`, `crush`) — and synced in that order so later categories can consume outputs from earlier ones.
 
 The canonical consumer lives at `examples/eleonora/` and compiles to the `shizuku` binary. Other users can `go get github.com/eleonorayaya/shizuku` and build their own entry point.
 
@@ -19,6 +19,8 @@ Always use `task <target>` (`task build`, `task test`, `task lint`) to build, te
 Side effects like remote resource fetching or exec commands belong in an app's `Sync()` only, not in `Generate()`. Files in an app's embedded `contents/` ending in `.tmpl` are expanded with Go `text/template` (no HTML escaping) and lose the extension; other files are copied as-is. Use the `/app` skill to add or change an app.
 
 ### Declaring Agent Requirements
+
+`app.AgentPolicy` (`app/policy.go`) holds the agent-neutral lists shared by every agent: `AllowedBashCommands`, `DeniedBashCommands` and `UserMcpServers`. An entry is a command: `PREFIX:*` means that prefix plus any arguments, and no suffix means exactly that command. An app's `AgentConfig.AllowedBashCommands` and `UserMcpServers` use the same syntax and are the app-side half of the policy. Each agent translates the policy to its own syntax and ignores what it can't express; the eleonora data builds it once in `data.AgentPolicy()`.
 
 Any app — language, program, or otherwise — may declare what agentic coding tools need to support it by implementing `AgentConfigProvider`:
 
@@ -35,6 +37,10 @@ func (a *App) AgentConfig() app.AgentConfig {
 `ShellInitScripts` lists shell init lines the agent's shells need; agents implementing `app.ContextualEnvProvider` (`Env(agents AgentContext)`) receive them when the env files are generated.
 
 The builder collects every enabled app's `AgentConfig()` into a `SyncContext` before agents run. Agents that need this data implement `ContextualSyncer` / `ContextualGenerator` and receive the context as a parameter — see `agents/claude/claude.go` for an example. This keeps language- and tool-specific data out of agent code.
+
+### Crush
+
+The `crush` agent (`agents/crush`) writes `~/.config/crush/crush.json` and `hooks/crush-permissions.sh` from the shared policy; every sync overwrites `crush.json`, so hand edits there are lost. Crush has no sandbox or domain setting, so `Sandbox*` fields, plugins, hooks, LSP and `BashCommandPrefix` are not translated. Exact allow entries become `permissions.safe_commands`. `PREFIX:*` entries and the deny list go into the hook, which allows only plain arguments (no quotes, `$`, chains or absolute paths: a read like `acli ... --jql "..."` still prompts), guards git and go flags, and denies `aws` in every command segment. Entries Crush's built-in safe list already covers, or that name a program on its dangerous list, are dropped; an invalid allow entry is skipped with a warning and an invalid deny entry fails `Generate`. `crush.Options.Exclude` removes shared entries Crush shouldn't take because it is unsandboxed and `ExtraAllowed` adds exact ones (both in `data/crush.go`). `agents/crush/policy.go` mirrors two lists from Crush v0.104.0; a test pins them by sha256, so re-copy them when upgrading Crush. The app-level `UserMcpServers` (kubernetes) reach Crush in every desktop-based profile; the profile-level servers reach personal only.
 
 ## Installing Packages
 
