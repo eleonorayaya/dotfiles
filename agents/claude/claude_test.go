@@ -930,27 +930,29 @@ func TestMergeSettingsWritesDefaultModeUnderPermissions(t *testing.T) {
 	}
 }
 
-func TestMergeSettingsEnablesDeclaredPluginsDisabledBefore(t *testing.T) {
+func TestMergeSettingsDisablesDefaultOffPlugins(t *testing.T) {
 	fakeHome := t.TempDir()
 	t.Setenv("HOME", fakeHome)
 	existing := map[string]any{
 		"enabledPlugins": map[string]any{
-			"gopls-lsp@claude-plugins-official": false,
-			"unmanaged@m":                       false,
+			"gopls-lsp@claude-plugins-official": true,
+			"unmanaged@m":                       true,
 		},
 	}
 	if err := util.WriteJSONMap(filepath.Join(fakeHome, ".claude", "settings.json"), existing); err != nil {
 		t.Fatalf("seed settings: %v", err)
 	}
 
-	a := New(testOptions())
+	opts := testOptions()
+	opts.DefaultOffPlugins = []string{"bubbletea-tui@test-marketplace"}
 	ctx := app.AgentContext{
 		AgentConfigs: []app.AgentConfig{
-			{Plugins: []string{"gopls-lsp@claude-plugins-official"}},
+			{DefaultOffPlugins: []string{"gopls-lsp@claude-plugins-official", "needed@m"}},
+			{Plugins: []string{"needed@m"}},
 		},
 	}
 
-	resultPath, err := a.mergeSettings(t.TempDir(), styles.Theme{}, ctx)
+	resultPath, err := New(opts).mergeSettings(t.TempDir(), styles.Theme{}, ctx)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -961,8 +963,11 @@ func TestMergeSettingsEnablesDeclaredPluginsDisabledBefore(t *testing.T) {
 	plugins, _ := settings["enabledPlugins"].(map[string]any)
 
 	want := map[string]any{
-		"gopls-lsp@claude-plugins-official": true,
-		"unmanaged@m":                       false,
+		"gopls-lsp@claude-plugins-official": false,
+		"bubbletea-tui@test-marketplace":    false,
+		"needed@m":                          true,
+		"always-on@test-marketplace":        true,
+		"unmanaged@m":                       true,
 	}
 	for id, v := range want {
 		if plugins[id] != v {

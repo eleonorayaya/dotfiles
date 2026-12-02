@@ -6,6 +6,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/eleonorayaya/shizuku/app"
 	"github.com/eleonorayaya/shizuku/styles"
@@ -18,6 +19,7 @@ var contents embed.FS
 type Options struct {
 	Marketplaces              map[string]app.Marketplace
 	AlwaysOnPlugins           []string
+	DefaultOffPlugins         []string
 	Mods                      []app.Mod
 	DisabledMcpJsonServers    []string
 	DisableClaudeAiConnectors bool
@@ -166,6 +168,17 @@ func (a *App) alwaysOnPluginIDs() []string {
 		modPlugins = append(modPlugins, m.PluginID())
 	}
 	return dedupeStrings(a.opts.AlwaysOnPlugins, modPlugins)
+}
+
+func (a *App) collectDefaultOffPlugins(agents app.AgentContext) []string {
+	sources := [][]string{a.opts.DefaultOffPlugins}
+	for _, ac := range agents.AgentConfigs {
+		sources = append(sources, ac.DefaultOffPlugins)
+	}
+	enabled := a.collectPlugins(agents)
+	return slices.DeleteFunc(dedupeStrings(sources...), func(p string) bool {
+		return slices.Contains(enabled, p)
+	})
 }
 
 func (a *App) collectPlugins(agents app.AgentContext) []string {
@@ -385,6 +398,9 @@ func (a *App) mergeSettings(outDir string, theme styles.Theme, agents app.AgentC
 		plugins = map[string]any{}
 	}
 
+	for _, plugin := range a.collectDefaultOffPlugins(agents) {
+		plugins[plugin] = false
+	}
 	for _, plugin := range a.collectPlugins(agents) {
 		plugins[plugin] = true
 	}

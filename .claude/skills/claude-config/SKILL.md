@@ -9,9 +9,9 @@ The shizuku `claude` app (`agents/claude/claude.go`) generates `~/.claude/settin
 
 | Change | Where |
 |---|---|
-| Always-on plugin, marketplace, mod | `examples/eleonora/data/claude.go` (`AlwaysOnPlugins`, `Marketplaces`, `Mods`) |
+| Always-on plugin, default-off plugin, marketplace, mod | `examples/eleonora/data/claude.go` (`AlwaysOnPlugins`, `DefaultOffPlugins`, `Marketplaces`, `Mods`) |
 | MCP server (user scope) | `examples/eleonora/data/mcp.go`, wired through `UserMcpServers` in `PersonalClaudeOptions()` (personal profile only) |
-| Plugins, allow rules, sandbox paths that belong to a language or program | that app's `AgentConfig()` (e.g. `languages/golang/golang.go`) |
+| Plugins, allow rules, sandbox paths that belong to a language or program | that app's `AgentConfig()` (e.g. `languages/golang/golang.go`); `Plugins` are enabled, `DefaultOffPlugins` are registered but written as `false` |
 | Allowed / denied Bash commands, tool permissions | `AllowedBashCommands` (`"cmd sub:*"`, wrapped as `Bash(...)`), `AllowedToolPermissions`, `DeniedBashCommands` in `data/claude.go` |
 | Env vars, default permission mode, advisor model, skill on/off, global config | `Env`, `DefaultMode`, `AdvisorModel`, `SkillOverrides`, `GlobalConfig` in `data/claude.go` |
 | Global CLAUDE.md | `examples/eleonora/data/claude-global.md` |

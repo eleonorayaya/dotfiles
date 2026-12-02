@@ -40,6 +40,8 @@ func ClaudeOptions() claude.Options {
 		AlwaysOnPlugins: []string{
 			"better-claude@eleonorayaya-claude-code",
 			"git-workflows@eleonorayaya-claude-code",
+		},
+		DefaultOffPlugins: []string{
 			"bubbletea-tui@eleonorayaya-claude-code",
 		},
 		Mods: []app.Mod{

@@ -7,9 +7,9 @@ import (
 	"testing"
 )
 
-func TestCoderClaudeOptionsRegisterAlwaysOnMarketplaces(t *testing.T) {
+func TestCoderClaudeOptionsRegisterPluginMarketplaces(t *testing.T) {
 	opts := CoderClaudeOptions()
-	for _, p := range opts.AlwaysOnPlugins {
+	for _, p := range append(slices.Clone(opts.AlwaysOnPlugins), opts.DefaultOffPlugins...) {
 		_, marketplace, ok := strings.Cut(p, "@")
 		if !ok {
 			t.Fatalf("plugin %q has no marketplace", p)
@@ -17,6 +17,14 @@ func TestCoderClaudeOptionsRegisterAlwaysOnMarketplaces(t *testing.T) {
 		if _, ok := opts.Marketplaces[marketplace]; !ok {
 			t.Errorf("marketplace %q for %s is not registered", marketplace, p)
 		}
+	}
+}
+
+func TestBubbleteaTuiIsDefaultOff(t *testing.T) {
+	opts := ClaudeOptions()
+	const id = "bubbletea-tui@eleonorayaya-claude-code"
+	if !slices.Contains(opts.DefaultOffPlugins, id) || slices.Contains(opts.AlwaysOnPlugins, id) {
+		t.Errorf("expected %s default-off and not always-on", id)
 	}
 }
 

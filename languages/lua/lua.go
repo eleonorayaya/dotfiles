@@ -16,7 +16,7 @@ func (a *App) Name() string {
 
 func (a *App) AgentConfig() app.AgentConfig {
 	return app.AgentConfig{
-		Plugins: []string{
+		DefaultOffPlugins: []string{
 			"lua-lsp@claude-plugins-official",
 		},
 		Marketplaces: map[string]app.Marketplace{
