@@ -15,7 +15,7 @@ var claudeMD string
 func PersonalClaudeOptions() claude.Options {
 	opts := ClaudeOptions()
 	opts.DisableClaudeAiConnectors = true
-	opts.UserMcpServers = McpServers()
+	opts.UserMcpServers = AgentPolicy().UserMcpServers
 	return opts
 }
 
@@ -32,6 +32,7 @@ func CoderClaudeOptions() claude.Options {
 }
 
 func ClaudeOptions() claude.Options {
+	policy := AgentPolicy()
 	return claude.Options{
 		ClaudeMD: claudeMD,
 		Marketplaces: map[string]app.Marketplace{
@@ -78,20 +79,14 @@ func ClaudeOptions() claude.Options {
 			"shizuku sync",
 			"shizuku sync *",
 		},
-		AllowedBashCommands: []string{
-			"brew --prefix:*",
-			"npx nx:*",
-		},
+		AllowedBashCommands: policy.AllowedBashCommands,
 		AllowedToolPermissions: []string{
 			"Read(//tmp/**)",
 			"Edit(//tmp/**)",
 		},
-		DeniedBashCommands: []string{
-			"aws",
-			"aws:*",
-		},
-		DefaultMode:  "auto",
-		AdvisorModel: "opus",
+		DeniedBashCommands: policy.DeniedBashCommands,
+		DefaultMode:        "auto",
+		AdvisorModel:       "opus",
 		SkillOverrides: map[string]string{
 			"anthropic-skills:artifact-emulator": "off",
 			"anthropic-skills:built-in-browser":  "off",

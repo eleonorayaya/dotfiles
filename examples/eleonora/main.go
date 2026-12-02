@@ -141,7 +141,7 @@ func newBuilder() *shizuku.Builder {
 			),
 			shizuku.WithAgents(
 				claude.New(data.ClaudeOptions()),
-				crush.New(crush.Options{}),
+				crush.New(data.CrushOptions()),
 			),
 		),
 		shizuku.WithProfile("work",
@@ -174,13 +174,7 @@ func newBuilder() *shizuku.Builder {
 			),
 			shizuku.WithAgents(
 				claude.New(data.PersonalClaudeOptions()),
-				crush.New(crush.Options{
-					Provider: "homelab",
-					BaseURL:  "$HOMELAB_LLM_URL",
-					APIKey:   "$HOMELAB_LLM_API_KEY",
-					Large:    "qwen3.5-9b",
-					Small:    "qwen3.5-9b",
-				}),
+				crush.New(data.PersonalCrushOptions()),
 			),
 		),
 	)
