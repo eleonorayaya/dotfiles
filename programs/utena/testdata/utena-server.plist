@@ -21,8 +21,8 @@
 	<key>KeepAlive</key>
 	<true></true>
 	<key>StandardOutPath</key>
-	<string>/Users/me/Library/Logs/utena-record-server.log</string>
+	<string>/Users/me/Library/Logs/utena-server.log</string>
 	<key>StandardErrorPath</key>
-	<string>/Users/me/Library/Logs/utena-record-server.log</string>
+	<string>/Users/me/Library/Logs/utena-server.log</string>
 </dict>
 </plist>

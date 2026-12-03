@@ -126,7 +126,7 @@ func TestServerPlist(t *testing.T) {
 }
 
 func TestSyncAgentReturnsMarshalErrorBeforeTouchingAnything(t *testing.T) {
-	f := newFake(t, Options{RecordService: true})
+	f := newFake(t, Options{Server: true})
 
 	err := f.app.syncAgent(f.home, launchd.Job{})
 
@@ -158,7 +158,7 @@ func TestSyncOptionOffTouchesNothing(t *testing.T) {
 }
 
 func TestSyncFirstWritesAndBootstrapsTheServer(t *testing.T) {
-	f := newFake(t, Options{RecordService: true})
+	f := newFake(t, Options{Server: true})
 	f.installUtena(t)
 
 	if err := f.app.Sync(nil); err != nil {
@@ -179,7 +179,7 @@ func TestSyncFirstWritesAndBootstrapsTheServer(t *testing.T) {
 }
 
 func TestSyncSecondTimeDoesNothing(t *testing.T) {
-	f := newFake(t, Options{RecordService: true})
+	f := newFake(t, Options{Server: true})
 	f.installUtena(t)
 	if err := f.app.Sync(nil); err != nil {
 		t.Fatalf("Sync: %v", err)
@@ -196,7 +196,7 @@ func TestSyncSecondTimeDoesNothing(t *testing.T) {
 }
 
 func TestSyncChangedPlistIsReloaded(t *testing.T) {
-	f := newFake(t, Options{RecordService: true})
+	f := newFake(t, Options{Server: true})
 	f.installUtena(t)
 	if err := f.app.Sync(nil); err != nil {
 		t.Fatalf("Sync: %v", err)
@@ -221,7 +221,7 @@ func TestSyncChangedPlistIsReloaded(t *testing.T) {
 }
 
 func TestSyncUnloadedAgentIsBootstrappedAgain(t *testing.T) {
-	f := newFake(t, Options{RecordService: true})
+	f := newFake(t, Options{Server: true})
 	f.installUtena(t)
 	if err := f.app.Sync(nil); err != nil {
 		t.Fatalf("Sync: %v", err)
@@ -240,7 +240,7 @@ func TestSyncUnloadedAgentIsBootstrappedAgain(t *testing.T) {
 }
 
 func TestSyncMissingUtenaWarnsAndGoesOn(t *testing.T) {
-	f := newFake(t, Options{RecordService: true})
+	f := newFake(t, Options{Server: true})
 
 	if err := f.app.Sync(nil); err != nil {
 		t.Fatalf("Sync: %v", err)
@@ -255,7 +255,7 @@ func TestSyncMissingUtenaWarnsAndGoesOn(t *testing.T) {
 }
 
 func TestSyncFailingBootstrapIsAnError(t *testing.T) {
-	f := newFake(t, Options{RecordService: true})
+	f := newFake(t, Options{Server: true})
 	f.installUtena(t)
 	f.fake.bootstrapErr = errors.New("boom")
 
@@ -281,8 +281,8 @@ func TestRestartServer(t *testing.T) {
 		loaded     bool
 		wantKicked bool
 	}{
-		"loaded":     {Options{RecordService: true}, true, true},
-		"not loaded": {Options{RecordService: true}, false, false},
+		"loaded":     {Options{Server: true}, true, true},
+		"not loaded": {Options{Server: true}, false, false},
 		"option off": {Options{}, true, false},
 	}
 	for name, tc := range cases {
@@ -307,7 +307,7 @@ func TestRestartServer(t *testing.T) {
 
 func TestNothingRefersToPostgresBeyondTheURL(t *testing.T) {
 	plist := strings.ReplaceAll(string(mustMarshal(t, serverAgent("/Users/me"))), databaseURL, "")
-	for _, file := range []string{"record.go", "utena.go"} {
+	for _, file := range []string{"server.go", "utena.go"} {
 		src, err := os.ReadFile(file)
 		if err != nil {
 			t.Fatal(err)

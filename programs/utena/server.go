@@ -71,7 +71,7 @@ func serverAgent(home string) launchd.Job {
 	return serverAgentFor(home, databaseURL)
 }
 
-func (o Options) recordURL() string {
+func (o Options) serverDatabaseURL() string {
 	if o.DatabaseURL == "" {
 		return databaseURL
 	}
@@ -85,12 +85,12 @@ func serverAgentFor(home, url string) launchd.Job {
 		EnvironmentVariables: map[string]string{"UTENA_DATABASE_URL": url},
 		RunAtLoad:            true,
 		KeepAlive:            true,
-		StandardOutPath:      filepath.Join(home, "Library", "Logs", "utena-record-server.log"),
-		StandardErrorPath:    filepath.Join(home, "Library", "Logs", "utena-record-server.log"),
+		StandardOutPath:      filepath.Join(home, "Library", "Logs", "utena-server.log"),
+		StandardErrorPath:    filepath.Join(home, "Library", "Logs", "utena-server.log"),
 	}
 }
 
-func (a *App) syncRecordService() error {
+func (a *App) syncServer() error {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return fmt.Errorf("failed to find home dir: %w", err)
@@ -103,10 +103,10 @@ func (a *App) syncRecordService() error {
 	}
 
 	if _, err := os.Stat(utenaBinary(home)); err != nil {
-		slog.Warn("utena is not installed, skipping the utena record server agent", "path", utenaBinary(home))
+		slog.Warn("utena is not installed, skipping the utena server agent", "path", utenaBinary(home))
 		return nil
 	}
-	return a.syncAgent(home, serverAgentFor(home, a.options.recordURL()))
+	return a.syncAgent(home, serverAgentFor(home, a.options.serverDatabaseURL()))
 }
 
 func (a *App) syncAgent(home string, ag launchd.Job) error {
@@ -138,7 +138,7 @@ func (a *App) syncAgent(home string, ag launchd.Job) error {
 }
 
 func (a *App) restartServer() error {
-	if !a.options.RecordService || !a.launchctl.loaded(serverLabel) {
+	if !a.options.Server || !a.launchctl.loaded(serverLabel) {
 		return nil
 	}
 	if err := a.launchctl.kickstart(serverLabel); err != nil {

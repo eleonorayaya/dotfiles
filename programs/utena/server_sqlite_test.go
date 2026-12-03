@@ -16,26 +16,26 @@ func TestServerPlistWithSQLite(t *testing.T) {
 	compareGolden(t, "utena-server-sqlite.plist", got)
 }
 
-func TestRecordURL(t *testing.T) {
+func TestServerDatabaseURL(t *testing.T) {
 	cases := map[string]struct {
 		opts Options
 		want string
 	}{
-		"empty keeps the default": {Options{RecordService: true}, databaseURL},
-		"sqlite":                  {Options{RecordService: true, DatabaseURL: "sqlite:"}, "sqlite:"},
+		"empty keeps the default": {Options{Server: true}, databaseURL},
+		"sqlite":                  {Options{Server: true, DatabaseURL: "sqlite:"}, "sqlite:"},
 		"absolute sqlite path":    {Options{DatabaseURL: "sqlite:///var/utena/record.db"}, "sqlite:///var/utena/record.db"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
-			if got := tc.opts.recordURL(); got != tc.want {
-				t.Errorf("recordURL = %q, want %q", got, tc.want)
+			if got := tc.opts.serverDatabaseURL(); got != tc.want {
+				t.Errorf("serverDatabaseURL = %q, want %q", got, tc.want)
 			}
 		})
 	}
 }
 
 func TestSyncWithoutDatabaseURLWritesTheDefaultGolden(t *testing.T) {
-	f := newFake(t, Options{RecordService: true})
+	f := newFake(t, Options{Server: true})
 	f.installUtena(t)
 
 	if err := f.app.Sync(nil); err != nil {
@@ -57,7 +57,7 @@ func TestSyncWithoutDatabaseURLWritesTheDefaultGolden(t *testing.T) {
 }
 
 func TestSyncWithSQLiteWritesAndBootstrapsOnce(t *testing.T) {
-	f := newFake(t, Options{RecordService: true, DatabaseURL: "sqlite:"})
+	f := newFake(t, Options{Server: true, DatabaseURL: "sqlite:"})
 	f.installUtena(t)
 
 	if err := f.app.Sync(nil); err != nil {
@@ -86,7 +86,7 @@ func TestSyncWithSQLiteWritesAndBootstrapsOnce(t *testing.T) {
 }
 
 func TestSyncChangedDatabaseURLIsReloaded(t *testing.T) {
-	f := newFake(t, Options{RecordService: true})
+	f := newFake(t, Options{Server: true})
 	f.installUtena(t)
 	if err := f.app.Sync(nil); err != nil {
 		t.Fatalf("Sync: %v", err)

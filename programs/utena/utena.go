@@ -24,8 +24,8 @@ const (
 )
 
 type Options struct {
-	RecordService bool
-	DatabaseURL   string
+	Server      bool
+	DatabaseURL string
 }
 
 type App struct {
@@ -99,8 +99,8 @@ func (a *App) Sync(ctx *app.Context) error {
 		return fmt.Errorf("failed to remove the old utena git hook: %w", err)
 	}
 
-	if a.options.RecordService {
-		return a.syncRecordService()
+	if a.options.Server {
+		return a.syncServer()
 	}
 
 	return nil
