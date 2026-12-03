@@ -1,6 +1,6 @@
-# Work machine: utena next and the record service
+# Work machine: utena next and the utena server
 
-The `work` profile installs utena `next` (as `desktop` does) and now also runs the utena record service: `utena server` as the LaunchAgent `sh.shizuku.utena-server` on 127.0.0.1:7400, keeping its record in SQLite at `~/utena/record.db`. No database server is installed. The old utena (daemon, binaries, Claude plugin and marketplace, git hook) was removed from the dotfiles but `sync` never deletes anything, so the old pieces stay on a machine that had them. Run the steps below once on the work machine, in this order. A machine that never had the old utena can skip steps 3 (old binaries), 6, 7 and 8.
+The `work` profile installs utena `next` (as `desktop` does) and now also runs the utena server: `utena server` as the LaunchAgent `sh.shizuku.utena-server` on 127.0.0.1:7400, keeping its record in SQLite at `~/utena/record.db`. No database server is installed. The old utena (daemon, binaries, Claude plugin and marketplace, git hook) was removed from the dotfiles but `sync` never deletes anything, so the old pieces stay on a machine that had them. Run the steps below once on the work machine, in this order. A machine that never had the old utena can skip steps 3 (old binaries), 6, 7 and 8.
 
 Run `task` commands from the dotfiles checkout. Nothing below contains a secret value: the token is generated and piped, never printed.
 
@@ -14,7 +14,7 @@ launchctl list | grep -i utena
 ls ~/Library/LaunchAgents | grep -i utena
 ```
 
-- 7400 must print nothing. If another process owns it, stop it first; otherwise the server cannot bind. The port is set in code (`programs/utena/record.go`), so picking another is a code change.
+- 7400 must print nothing. If another process owns it, stop it first; otherwise the server cannot bind. The port is set in code (`programs/utena/server.go`), so picking another is a code change.
 - No other `utena server` may run against `~/utena/record.db`: one process owns the file, and a second one waits on the busy timeout and then fails.
 - `~/utena` is also utena's workspace root. Check that no cloud sync or backup tool copies `~/utena` on this machine: a synced `record.db-wal` can corrupt the record. If one does, set `DatabaseURL: "sqlite:///ABSOLUTE/PATH"` to a directory outside it in the work block of `examples/eleonora/main.go`.
 - 3333 and `pgrep` show the old utena daemon (it listened on 3333). Quit it before going on.
@@ -117,7 +117,7 @@ The agent must be loaded. `NAME` is your label for this machine: lowercase lette
 ```bash
 utena host ls
 ls -l ~/utena/record.db
-tail ~/Library/Logs/utena-record-server.log
+tail ~/Library/Logs/utena-server.log
 utena completion zsh | head
 ```
 
@@ -142,7 +142,7 @@ launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/sh.shizuku.utena-server.
 
 ## Rollback
 
-Remove `RecordService` and `DatabaseURL` from the work profile's `utena.Options`, then:
+Remove `Server` and `DatabaseURL` from the work profile's `utena.Options`, then:
 
 ```bash
 launchctl bootout gui/$(id -u)/sh.shizuku.utena-server
