@@ -1,6 +1,8 @@
 package utena
 
 import (
+	"encoding/json"
+	"encoding/xml"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -89,7 +91,7 @@ func TestDropCloneOnOtherBranch_NoClone(t *testing.T) {
 }
 
 func TestEnvLoadsCompletionAfterCompinit(t *testing.T) {
-	env, err := New().Env()
+	env, err := New(Options{}).Env()
 	if err != nil {
 		t.Fatalf("Env: %v", err)
 	}
@@ -151,7 +153,7 @@ func TestSyncRemovesOrphansAndGitHook(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if err := New().Sync(&app.Context{OutDir: t.TempDir()}); err != nil {
+	if err := New(Options{}).Sync(&app.Context{OutDir: t.TempDir()}); err != nil {
 		t.Fatalf("Sync: %v", err)
 	}
 
@@ -160,5 +162,381 @@ func TestSyncRemovesOrphansAndGitHook(t *testing.T) {
 	}
 	if got := gitConfigGetAll(t, "hook.utena.command"); got != nil {
 		t.Errorf("hook.utena.command = %v, want unset", got)
+	}
+}
+
+func generate(t *testing.T, opts Options) *app.GenerateResult {
+	t.Helper()
+	result, err := New(opts).Generate(&app.Context{OutDir: t.TempDir()})
+	if err != nil {
+		t.Fatalf("Generate: %v", err)
+	}
+	return result
+}
+
+func readFile(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+func writeFile(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func configPath(home string) string {
+	return filepath.Join(home, "Library", "Application Support", "utena", "config.json")
+}
+
+func plistPath(home string) string {
+	return filepath.Join(home, "Library", "LaunchAgents", serverLabel+".plist")
+}
+
+func copyPath(home string) string {
+	return filepath.Join(home, ".config", "shizuku", "utena-server.loaded.plist")
+}
+
+func TestGenerateWithoutOptionsHasNoFiles(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+
+	result := generate(t, Options{})
+
+	if result.FileMap == nil || len(result.FileMap) != 0 {
+		t.Errorf("FileMap = %v, want empty and non-nil", result.FileMap)
+	}
+	changed, err := app.DiffAppFiles(result)
+	if err != nil || len(changed) != 0 {
+		t.Errorf("DiffAppFiles = %v, %v", changed, err)
+	}
+}
+
+func TestGeneratePlist(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+
+	result := generate(t, Options{SQLite: "~/utena/record.db"})
+
+	if result.DestDir != "~/Library/" {
+		t.Errorf("DestDir = %q", result.DestDir)
+	}
+	if len(result.FileMap) != 1 {
+		t.Fatalf("FileMap = %v, want only the plist", result.FileMap)
+	}
+	plist := readFile(t, result.FileMap[plistFile])
+
+	var parsed struct{}
+	if err := xml.Unmarshal([]byte(plist), &parsed); err != nil {
+		t.Fatalf("plist is not XML: %v", err)
+	}
+	logPath := filepath.Join(home, "Library", "Logs", "utena-server.log")
+	for _, want := range []string{
+		"<string>" + serverLabel + "</string>",
+		"<string>" + filepath.Join(home, "go", "bin", "utena") + "</string>",
+		"<string>server</string>",
+		"<string>--sqlite</string>",
+		"<string>" + filepath.Join(home, "utena", "record.db") + "</string>",
+		"<string>" + logPath + "</string>",
+		"<key>RunAtLoad</key>\n\t<true/>",
+		"<key>KeepAlive</key>\n\t<true/>",
+	} {
+		if !strings.Contains(plist, want) {
+			t.Errorf("plist lacks %q:\n%s", want, plist)
+		}
+	}
+	if strings.Contains(plist, "~") {
+		t.Errorf("plist has an unexpanded path:\n%s", plist)
+	}
+}
+
+func TestGenerateClientConfig(t *testing.T) {
+	const existing = `{
+  "client": {"host": "laptop", "timeout": "5s", "server": "http://old"},
+  "server": {"listen": "127.0.0.1:9000"},
+  "work": {"port": 1234}
+}`
+	cases := map[string]struct {
+		existing string
+		wantErr  bool
+		want     map[string]any
+	}{
+		"no file": {
+			want: map[string]any{"client": map[string]any{"server": "https://utena.example"}},
+		},
+		"keeps every other key": {
+			existing: existing,
+			want: map[string]any{
+				"client": map[string]any{"host": "laptop", "timeout": "5s", "server": "https://utena.example"},
+				"server": map[string]any{"listen": "127.0.0.1:9000"},
+				"work":   map[string]any{"port": float64(1234)},
+			},
+		},
+		"no client section": {
+			existing: `{"work": {"port": 1}}`,
+			want: map[string]any{
+				"client": map[string]any{"server": "https://utena.example"},
+				"work":   map[string]any{"port": float64(1)},
+			},
+		},
+		"invalid json":        {existing: `{"client":`, wantErr: true},
+		"client is not a map": {existing: `{"client": "x"}`, wantErr: true},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			if tc.existing != "" {
+				writeFile(t, configPath(home), tc.existing)
+			}
+
+			result, err := New(Options{ServerURL: "https://utena.example"}).Generate(&app.Context{OutDir: t.TempDir()})
+
+			if tc.existing != "" && readFile(t, configPath(home)) != tc.existing {
+				t.Error("Generate changed the live config")
+			}
+			if tc.wantErr {
+				if err == nil {
+					t.Fatal("Generate succeeded")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("Generate: %v", err)
+			}
+			var got map[string]any
+			if err := json.Unmarshal([]byte(readFile(t, result.FileMap[configFile])), &got); err != nil {
+				t.Fatal(err)
+			}
+			gotJSON, _ := json.Marshal(got)
+			wantJSON, _ := json.Marshal(tc.want)
+			if string(gotJSON) != string(wantJSON) {
+				t.Errorf("config = %s, want %s", gotJSON, wantJSON)
+			}
+		})
+	}
+}
+
+func TestSyncWritesFilesAndNeverCallsLaunchctl(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(home, "gitconfig"))
+	fake := newFakeLaunchctl(t, false)
+	a := New(Options{ServerURL: "http://127.0.0.1:8484", SQLite: "~/utena/record.db"})
+
+	for range 2 {
+		if err := a.Sync(&app.Context{OutDir: t.TempDir()}); err != nil {
+			t.Fatalf("Sync: %v", err)
+		}
+	}
+
+	if got := fake.calls(t); len(got) != 0 {
+		t.Errorf("launchctl calls = %v, want none", got)
+	}
+	if !strings.Contains(readFile(t, plistPath(home)), "--sqlite") {
+		t.Error("plist not written")
+	}
+	if !strings.Contains(readFile(t, configPath(home)), "http://127.0.0.1:8484") {
+		t.Error("client config not written")
+	}
+}
+
+func TestSyncPersonalWritesOnlyTheClientConfig(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(home, "gitconfig"))
+
+	if err := New(Options{ServerURL: "https://utena.example"}).Sync(&app.Context{OutDir: t.TempDir()}); err != nil {
+		t.Fatalf("Sync: %v", err)
+	}
+
+	if _, err := os.Stat(plistPath(home)); !os.IsNotExist(err) {
+		t.Errorf("plist written without SQLite: %v", err)
+	}
+	if !strings.Contains(readFile(t, configPath(home)), "https://utena.example") {
+		t.Error("client config not written")
+	}
+}
+
+type fakeLaunchctl struct {
+	log, state, failBootstrap string
+}
+
+func newFakeLaunchctl(t *testing.T, loaded bool) *fakeLaunchctl {
+	t.Helper()
+	dir := t.TempDir()
+	f := &fakeLaunchctl{
+		log:           filepath.Join(dir, "calls"),
+		state:         filepath.Join(dir, "state"),
+		failBootstrap: filepath.Join(dir, "fail-bootstrap"),
+	}
+	initial := "0"
+	if loaded {
+		initial = "1"
+	}
+	writeFile(t, f.state, initial)
+	writeFile(t, f.log, "")
+	script := "#!/bin/sh\n" +
+		"echo \"$@\" >> '" + f.log + "'\n" +
+		"case \"$1\" in\n" +
+		"print) read s < '" + f.state + "'; [ \"$s\" = 1 ] || exit 1 ;;\n" +
+		"bootstrap) [ -e '" + f.failBootstrap + "' ] && exit 1; echo 1 > '" + f.state + "' ;;\n" +
+		"bootout) echo 0 > '" + f.state + "' ;;\n" +
+		"esac\n"
+	bin := filepath.Join(dir, "bin")
+	if err := os.MkdirAll(bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bin, "launchctl"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\nexit 5\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	return f
+}
+
+func (f *fakeLaunchctl) calls(t *testing.T) []string {
+	t.Helper()
+	var out []string
+	for _, line := range strings.Split(readFile(t, f.log), "\n") {
+		if line != "" && !strings.HasPrefix(line, "print ") {
+			out = append(out, line)
+		}
+	}
+	return out
+}
+
+func (f *fakeLaunchctl) setBootstrapFailing(t *testing.T, failing bool) {
+	t.Helper()
+	if failing {
+		writeFile(t, f.failBootstrap, "")
+		return
+	}
+	if err := os.Remove(f.failBootstrap); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
+}
+
+func TestStartServer(t *testing.T) {
+	cases := map[string]struct {
+		loaded    bool
+		copy      string
+		plist     string
+		want      []string
+		wantCopy  string
+		noOptions bool
+	}{
+		"no sqlite option":        {plist: "v1", noOptions: true},
+		"plist missing":           {},
+		"not loaded":              {plist: "v1", want: []string{"bootstrap"}, wantCopy: "v1"},
+		"not loaded, stale copy":  {plist: "v2", copy: "v1", want: []string{"bootstrap"}, wantCopy: "v2"},
+		"loaded and unchanged":    {loaded: true, plist: "v1", copy: "v1", want: []string{"kickstart"}, wantCopy: "v1"},
+		"loaded and changed":      {loaded: true, plist: "v2", copy: "v1", want: []string{"bootout", "bootstrap"}, wantCopy: "v2"},
+		"loaded and copy missing": {loaded: true, plist: "v1", want: []string{"bootout", "bootstrap"}, wantCopy: "v1"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			fake := newFakeLaunchctl(t, tc.loaded)
+			if tc.plist != "" {
+				writeFile(t, plistPath(home), tc.plist)
+			}
+			if tc.copy != "" {
+				writeFile(t, copyPath(home), tc.copy)
+			}
+			opts := Options{SQLite: "~/utena/record.db"}
+			if tc.noOptions {
+				opts = Options{}
+			}
+
+			if err := New(opts).startServer(); err != nil {
+				t.Fatalf("startServer: %v", err)
+			}
+
+			var got []string
+			for _, c := range fake.calls(t) {
+				got = append(got, strings.Fields(c)[0])
+			}
+			if strings.Join(got, " ") != strings.Join(tc.want, " ") {
+				t.Errorf("launchctl calls = %v, want %v", got, tc.want)
+			}
+			gotCopy := ""
+			if data, err := os.ReadFile(copyPath(home)); err == nil {
+				gotCopy = string(data)
+			}
+			if gotCopy != tc.wantCopy {
+				t.Errorf("loaded copy = %q, want %q", gotCopy, tc.wantCopy)
+			}
+		})
+	}
+}
+
+func TestStartServerCallArguments(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	fake := newFakeLaunchctl(t, true)
+	writeFile(t, plistPath(home), "v1")
+	writeFile(t, copyPath(home), "v1")
+	a := New(Options{SQLite: "~/utena/record.db"})
+
+	if err := a.startServer(); err != nil {
+		t.Fatalf("startServer: %v", err)
+	}
+	got := fake.calls(t)
+	if len(got) != 1 || !strings.HasPrefix(got[0], "kickstart -k gui/") || !strings.HasSuffix(got[0], "/"+serverLabel) {
+		t.Errorf("restart calls = %v", got)
+	}
+
+	writeFile(t, plistPath(home), "v2")
+	if err := a.startServer(); err != nil {
+		t.Fatalf("startServer: %v", err)
+	}
+	got = fake.calls(t)[1:]
+	if len(got) != 2 ||
+		!strings.HasPrefix(got[0], "bootout gui/") || !strings.HasSuffix(got[0], "/"+serverLabel) ||
+		!strings.HasPrefix(got[1], "bootstrap gui/") || !strings.HasSuffix(got[1], " "+plistPath(home)) {
+		t.Errorf("reload calls = %v", got)
+	}
+}
+
+func TestStartServerFailedReloadHealsOnTheNextRun(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	fake := newFakeLaunchctl(t, true)
+	writeFile(t, plistPath(home), "v2")
+	writeFile(t, copyPath(home), "v1")
+	a := New(Options{SQLite: "~/utena/record.db"})
+	fake.setBootstrapFailing(t, true)
+
+	if err := a.startServer(); err == nil {
+		t.Fatal("startServer succeeded with a failing bootstrap")
+	}
+	if got := readFile(t, copyPath(home)); got != "v1" {
+		t.Errorf("loaded copy = %q after the failure, want v1", got)
+	}
+
+	fake.setBootstrapFailing(t, false)
+	if err := a.startServer(); err != nil {
+		t.Fatalf("second startServer: %v", err)
+	}
+	var got []string
+	for _, c := range fake.calls(t) {
+		got = append(got, strings.Fields(c)[0])
+	}
+	if strings.Join(got, " ") != "bootout bootstrap bootstrap" {
+		t.Errorf("calls = %v, want bootout, bootstrap (failed), bootstrap", got)
+	}
+	if got := readFile(t, copyPath(home)); got != "v2" {
+		t.Errorf("loaded copy = %q, want v2", got)
 	}
 }
