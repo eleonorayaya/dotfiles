@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>sh.shizuku.utena-server</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/Users/me/go/bin/utena</string>
+		<string>server</string>
+		<string>--listen</string>
+		<string>127.0.0.1:7400</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>UTENA_DATABASE_URL</key>
+		<string>sqlite:</string>
+	</dict>
+	<key>RunAtLoad</key>
+	<true></true>
+	<key>KeepAlive</key>
+	<true></true>
+	<key>StandardOutPath</key>
+	<string>/Users/me/Library/Logs/utena-record-server.log</string>
+	<key>StandardErrorPath</key>
+	<string>/Users/me/Library/Logs/utena-record-server.log</string>
+</dict>
+</plist>

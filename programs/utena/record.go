@@ -68,10 +68,21 @@ func utenaBinary(home string) string {
 }
 
 func serverAgent(home string) launchd.Job {
+	return serverAgentFor(home, databaseURL)
+}
+
+func (o Options) recordURL() string {
+	if o.DatabaseURL == "" {
+		return databaseURL
+	}
+	return o.DatabaseURL
+}
+
+func serverAgentFor(home, url string) launchd.Job {
 	return launchd.Job{
 		Label:                serverLabel,
 		ProgramArguments:     []string{utenaBinary(home), "server", "--listen", serverListen},
-		EnvironmentVariables: map[string]string{"UTENA_DATABASE_URL": databaseURL},
+		EnvironmentVariables: map[string]string{"UTENA_DATABASE_URL": url},
 		RunAtLoad:            true,
 		KeepAlive:            true,
 		StandardOutPath:      filepath.Join(home, "Library", "Logs", "utena-record-server.log"),
@@ -95,7 +106,7 @@ func (a *App) syncRecordService() error {
 		slog.Warn("utena is not installed, skipping the utena record server agent", "path", utenaBinary(home))
 		return nil
 	}
-	return a.syncAgent(home, serverAgent(home))
+	return a.syncAgent(home, serverAgentFor(home, a.options.recordURL()))
 }
 
 func (a *App) syncAgent(home string, ag launchd.Job) error {
