@@ -25,6 +25,7 @@ const (
 
 type Options struct {
 	RecordService bool
+	DatabaseURL   string
 }
 
 type App struct {
