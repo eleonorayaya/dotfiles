@@ -109,10 +109,10 @@ This sets `client.server` to the homelab URL. No server and no agent.
 
 ### 2. Token and host
 
-Use the homelab server's token (from your password manager) on stdin, so it is never printed or stored in the repo. This assumes the homelab server uses token auth.
+Copy the homelab server's token from your password manager, then pipe it from the clipboard so it is not echoed in the terminal or stored in the repo. This assumes the homelab server uses token auth.
 
 ```bash
-utena config set token
+pbpaste | utena config set token
 utena config set host NAME
 ```
 
