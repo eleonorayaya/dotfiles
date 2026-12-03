@@ -9,6 +9,10 @@ func McpServers() map[string]map[string]any {
 				"Authorization": "Bearer ${HOMEASSISTANT_TOKEN}",
 			},
 		},
+		"finance": {
+			"type": "http",
+			"url":  "https://${SURE_HOST}/mcp",
+		},
 		"zoo": {
 			"type":    "stdio",
 			"command": "uvx",
