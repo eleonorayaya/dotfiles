@@ -118,4 +118,4 @@ utena config set host NAME
 utena host ls
 ```
 
-It lists `NAME`. The by-hand `utena server` in the `utena-record` Rex session is no longer needed.
+It lists `NAME`. The by-hand utena server is no longer needed.

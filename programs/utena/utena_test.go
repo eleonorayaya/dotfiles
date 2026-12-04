@@ -463,10 +463,7 @@ func newFakeLaunchctl(t *testing.T, loaded bool) *fakeLaunchctl {
 	if err := os.WriteFile(filepath.Join(bin, "launchctl"), []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(bin, "git"), []byte("#!/bin/sh\nexit 5\n"), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("PATH", bin)
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	if found, err := exec.LookPath("launchctl"); err != nil || filepath.Dir(found) != bin {
 		t.Fatalf("launchctl resolves to %q (%v), want the fake in %s", found, err, bin)
 	}
