@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -1180,5 +1181,45 @@ func TestRemoteSyncLeavesGlobalConfigAlone(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(home, ".claude", "settings.json")); err != nil {
 		t.Errorf("expected settings.json to be synced: %v", err)
+	}
+}
+
+func TestMergeSettingsRewritesADeclaredMarketplaceSourceAndKeepsItsOtherKeys(t *testing.T) {
+	fakeHome := t.TempDir()
+	t.Setenv("HOME", fakeHome)
+	if err := os.MkdirAll(filepath.Join(fakeHome, ".claude"), 0o755); err != nil {
+		t.Fatalf("failed to create fake .claude dir: %v", err)
+	}
+	existing := []byte(`{"extraKnownMarketplaces":{"pinned":{"source":{"source":"github","repo":"example/pinned"},"autoUpdate":true},"hand-added":{"source":{"source":"github","repo":"example/hand-added"}}}}`)
+	if err := os.WriteFile(filepath.Join(fakeHome, ".claude", "settings.json"), existing, 0o644); err != nil {
+		t.Fatalf("failed to write fake settings.json: %v", err)
+	}
+
+	opts := testOptions()
+	opts.Marketplaces = map[string]app.Marketplace{"pinned": {Repo: "example/pinned", Ref: "next"}}
+	result, err := New(opts).mergeSettings(t.TempDir(), styles.Theme{}, app.AgentContext{})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	data, err := os.ReadFile(result)
+	if err != nil {
+		t.Fatalf("failed to read output: %v", err)
+	}
+	var settings map[string]any
+	if err := json.Unmarshal(data, &settings); err != nil {
+		t.Fatalf("failed to parse output: %v", err)
+	}
+
+	marketplaces := settings["extraKnownMarketplaces"].(map[string]any)
+	pinned := marketplaces["pinned"].(map[string]any)
+	want := map[string]any{"source": "github", "repo": "example/pinned", "ref": "next"}
+	if !reflect.DeepEqual(pinned["source"], want) {
+		t.Errorf("pinned source = %v, want %v", pinned["source"], want)
+	}
+	if pinned["autoUpdate"] != true {
+		t.Errorf("expected autoUpdate to be kept, got %v", pinned["autoUpdate"])
+	}
+	if _, ok := marketplaces["hand-added"]; !ok {
+		t.Error("expected an undeclared marketplace to be kept")
 	}
 }

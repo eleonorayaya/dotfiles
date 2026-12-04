@@ -63,6 +63,10 @@ func (a *App) Name() string {
 
 func (a *App) AgentConfig() app.AgentConfig {
 	return app.AgentConfig{
+		Marketplaces: map[string]app.Marketplace{
+			"utena": {Repo: "eleonorayaya/utena", Ref: "next"},
+		},
+		Plugins:                 []string{"utena@utena"},
 		SandboxExcludedCommands: []string{"utena *"},
 		SafeBashCommands: []string{
 			"utena agent ls:*",

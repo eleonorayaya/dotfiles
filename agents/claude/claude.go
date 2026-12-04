@@ -455,9 +455,6 @@ func (a *App) mergeSettings(outDir string, theme styles.Theme, agents app.AgentC
 		knownMarketplaces = map[string]any{}
 	}
 	for name, src := range a.collectMarketplaces(agents) {
-		if _, exists := knownMarketplaces[name]; exists {
-			continue
-		}
 		source := map[string]any{
 			"source": "github",
 			"repo":   src.Repo,
@@ -465,9 +462,15 @@ func (a *App) mergeSettings(outDir string, theme styles.Theme, agents app.AgentC
 		if src.Path != "" {
 			source["path"] = src.Path
 		}
-		knownMarketplaces[name] = map[string]any{
-			"source": source,
+		if src.Ref != "" {
+			source["ref"] = src.Ref
 		}
+		entry, _ := knownMarketplaces[name].(map[string]any)
+		if entry == nil {
+			entry = map[string]any{}
+		}
+		entry["source"] = source
+		knownMarketplaces[name] = entry
 	}
 	settings["extraKnownMarketplaces"] = knownMarketplaces
 
