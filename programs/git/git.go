@@ -138,6 +138,7 @@ func (a *App) AgentConfig() app.AgentConfig {
 		},
 		SandboxAllowedDomains: []string{
 			"api.github.com",
+			"cafe.github.com",
 			"docs.github.com",
 			"github.com",
 			"raw.githubusercontent.com",
