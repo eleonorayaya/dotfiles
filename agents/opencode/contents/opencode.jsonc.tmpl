@@ -57,11 +57,11 @@
     },
     "bash": {
       "*": "ask"
-{{- range .Allow }},
-      "{{ . }}": "allow"
-{{- end }}
 {{- range .Ask }},
       "{{ . }}": "ask"
+{{- end }}
+{{- range .Allow }},
+      "{{ . }}": "allow"
 {{- end }},
       "*>*": "ask",
       "*--output*": "ask",
@@ -70,7 +70,7 @@
       "*--textconv*": "ask",
       "*--web*": "ask",
       "*--watch*": "ask",
-      "* -w*": "ask"
+      "gh * -w*": "ask"
 {{- range .Deny }},
       "{{ . }}": "deny"
 {{- end }}

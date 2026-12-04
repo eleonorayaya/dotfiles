@@ -132,10 +132,10 @@ func (a *App) bashRules(agents app.AgentContext) (allow, ask, deny []string, err
 	}
 
 	allow = slices.DeleteFunc(util.DedupeStrings(allow), func(p string) bool {
-		return slices.Contains(ask, p) || slices.Contains(deny, p)
+		return slices.Contains(deny, p)
 	})
 	ask = slices.DeleteFunc(ask, func(p string) bool {
-		return slices.Contains(deny, p)
+		return slices.Contains(allow, p) || slices.Contains(deny, p)
 	})
 	return allow, ask, util.DedupeStrings(deny), nil
 }

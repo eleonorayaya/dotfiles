@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -736,4 +737,28 @@ func TestStartAgents(t *testing.T) {
 			t.Errorf("dolt marker written after a failed bootstrap: %v", err)
 		}
 	})
+}
+
+func TestAgentConfigExcludesUtenaFromTheSandboxAndAllowsOnlyItsSafeCommands(t *testing.T) {
+	cfg := New(Options{}).AgentConfig()
+
+	if !slices.Equal(cfg.SandboxExcludedCommands, []string{"utena *"}) {
+		t.Errorf("SandboxExcludedCommands = %v", cfg.SandboxExcludedCommands)
+	}
+	if len(cfg.AllowedBashCommands) != 0 || len(cfg.SandboxAllowedDomains) != 0 {
+		t.Errorf("unexpected allows %v or domains %v", cfg.AllowedBashCommands, cfg.SandboxAllowedDomains)
+	}
+	if len(cfg.SafeBashCommands) != 16 {
+		t.Errorf("SafeBashCommands has %d entries, want 16", len(cfg.SafeBashCommands))
+	}
+	for _, entry := range cfg.SafeBashCommands {
+		if !strings.HasPrefix(entry, "utena ") || !strings.HasSuffix(entry, ":*") {
+			t.Errorf("entry %q is not a utena PREFIX:* entry", entry)
+		}
+		for _, destructive := range []string{" rm", " stop", " run", " pane send", " config", " login", " logout", " server", " assign", " move"} {
+			if strings.Contains(entry, destructive) {
+				t.Errorf("entry %q names a destructive command (%s)", entry, destructive)
+			}
+		}
+	}
 }
