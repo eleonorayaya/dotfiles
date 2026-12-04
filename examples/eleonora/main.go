@@ -127,7 +127,7 @@ func main() {
 				terminalbrowser.New(),
 				terraform.New(),
 				tuios.New(tuios.Options{}),
-				utena.New(),
+				utena.New(utena.Options{}),
 			),
 			shizuku.WithAgents(
 				claude.New(data.ClaudeOptions()),
@@ -145,6 +145,7 @@ func main() {
 				datadog.New(),
 				mise.New(),
 				sketchybar.New(sketchybar.Options{Badges: []string{"Mail", "Slack"}}),
+				utena.New(utena.Options{ServerURL: "http://127.0.0.1:8484", SQLite: "~/utena/record.db"}),
 			),
 		),
 		shizuku.WithProfile("personal",
@@ -167,6 +168,7 @@ func main() {
 				}),
 				notion.New(notion.Options{DisableClaudeMCP: false}),
 				sketchybar.New(sketchybar.Options{Badges: []string{"Proton Mail", "Vesktop"}}),
+				utena.New(utena.Options{ServerURL: os.Getenv("UTENA_SERVER_URL")}),
 			),
 			shizuku.WithAgents(
 				claude.New(data.PersonalClaudeOptions()),

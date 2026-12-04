@@ -1,16 +1,25 @@
 package utena
 
 import (
+	"bytes"
+	"embed"
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/eleonorayaya/shizuku/app"
+	"github.com/eleonorayaya/shizuku/pkg"
 	"github.com/eleonorayaya/shizuku/util"
 )
+
+//go:embed all:contents
+var contents embed.FS
 
 const (
 	repoURL  = "https://github.com/eleonorayaya/utena"
@@ -22,10 +31,30 @@ const (
 	completionInit = `if command -v utena >/dev/null 2>&1; then source <(utena completion zsh); fi`
 )
 
-type App struct{}
+const (
+	serverLabel = "sh.shizuku.utena-server"
+	doltLabel   = "sh.shizuku.utena-dolt"
+	doltDir     = "~/utena/dolt"
+	agentPath   = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+	binaryPath  = "~/go/bin/utena"
+	serverLog   = "~/Library/Logs/utena-server.log"
+	doltLog     = "~/Library/Logs/utena-dolt.log"
+	plistDir    = "~/Library/LaunchAgents/"
+	configPath  = "~/Library/Application Support/utena/config.json"
+	markerDir   = "~/.config/shizuku"
+)
 
-func New() *App {
-	return &App{}
+type Options struct {
+	ServerURL string
+	SQLite    string
+}
+
+type App struct {
+	options Options
+}
+
+func New(opts Options) *App {
+	return &App{options: opts}
 }
 
 func (a *App) Name() string {
@@ -33,6 +62,18 @@ func (a *App) Name() string {
 }
 
 func (a *App) Install(ctx *app.Context) error {
+	if a.options.SQLite != "" {
+		if err := pkg.Install(pkg.Spec{Brew: "dolt", Bin: "dolt"}); err != nil {
+			return fmt.Errorf("failed to install dolt: %w", err)
+		}
+		if err := pkg.Install(pkg.Spec{Brew: "beads", Bin: "bd"}); err != nil {
+			return fmt.Errorf("failed to install bd: %w", err)
+		}
+		if err := util.EnsureDirExists(doltDir); err != nil {
+			return err
+		}
+	}
+
 	if err := dropCloneOnOtherBranch("~/" + cloneDir); err != nil {
 		return err
 	}
@@ -48,6 +89,78 @@ func (a *App) Install(ctx *app.Context) error {
 		return fmt.Errorf("failed to install utena: %s: %w", string(output), err)
 	}
 
+	return a.startAgents()
+}
+
+func (a *App) startAgents() error {
+	if a.options.SQLite == "" {
+		return nil
+	}
+
+	upgrading, err := pkg.Upgrading()
+	if err != nil {
+		return fmt.Errorf("failed to read the installer mode: %w", err)
+	}
+
+	return errors.Join(
+		startAgent(doltLabel, upgrading),
+		startAgent(serverLabel, true),
+	)
+}
+
+func startAgent(label string, restart bool) error {
+	plistPath, err := util.NormalizeFilePath(plistDir + label + ".plist")
+	if err != nil {
+		return err
+	}
+	markerPath, err := util.NormalizeFilePath(markerDir + "/" + label + ".loaded.plist")
+	if err != nil {
+		return err
+	}
+	plist, err := util.ReadFileIfExists(plistPath)
+	if err != nil {
+		return err
+	}
+	if plist == nil {
+		slog.Info("the plist is not generated yet, run sync and then install again", "label", label)
+		return nil
+	}
+
+	domain := "gui/" + strconv.Itoa(os.Getuid())
+	target := domain + "/" + label
+	if util.Run("", "launchctl", "print", target) != nil {
+		return loadAgent(label, domain, plistPath, markerPath, plist)
+	}
+
+	marker, err := util.ReadFileIfExists(markerPath)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(plist, marker) {
+		if err := util.Run("", "launchctl", "bootout", target); err != nil {
+			return fmt.Errorf("failed to unload %s: %w", label, err)
+		}
+		return loadAgent(label, domain, plistPath, markerPath, plist)
+	}
+	if !restart {
+		return nil
+	}
+	if err := util.Run("", "launchctl", "kickstart", "-k", target); err != nil {
+		return fmt.Errorf("failed to restart %s: %w", label, err)
+	}
+	return nil
+}
+
+func loadAgent(label, domain, plistPath, markerPath string, plist []byte) error {
+	if err := util.Run("", "launchctl", "bootstrap", domain, plistPath); err != nil {
+		return fmt.Errorf("failed to load %s (run install again): %w", label, err)
+	}
+	if err := util.EnsureDirExists(filepath.Dir(markerPath)); err != nil {
+		return err
+	}
+	if err := os.WriteFile(markerPath, plist, 0o644); err != nil {
+		return fmt.Errorf("failed to record the loaded %s plist: %w", label, err)
+	}
 	return nil
 }
 
@@ -76,6 +189,72 @@ func (a *App) Env() (*app.EnvSetup, error) {
 	return &app.EnvSetup{PostInitScripts: []string{completionInit}}, nil
 }
 
+func (a *App) Generate(ctx *app.Context) (*app.GenerateResult, error) {
+	result := &app.GenerateResult{FileMap: map[string]string{}, DestDir: plistDir}
+	if a.options.SQLite == "" {
+		return result, nil
+	}
+
+	data := map[string]any{
+		"ServerLabel": serverLabel,
+		"DoltLabel":   doltLabel,
+		"Path":        agentPath,
+	}
+	for key, path := range map[string]string{
+		"Binary":  binaryPath,
+		"SQLite":  a.options.SQLite,
+		"Log":     serverLog,
+		"DoltDir": doltDir,
+		"DoltLog": doltLog,
+	} {
+		normalized, err := util.NormalizeFilePath(path)
+		if err != nil {
+			return nil, err
+		}
+		data[key] = normalized
+	}
+	fileMap, err := app.GenerateAppFiles("utena", contents, data, ctx.OutDir)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate app files: %w", err)
+	}
+	result.FileMap = fileMap
+	return result, nil
+}
+
+func (a *App) syncClientConfig() error {
+	if a.options.ServerURL == "" {
+		return nil
+	}
+
+	cfg, err := util.ReadJSONMap(configPath)
+	if err != nil {
+		return fmt.Errorf("failed to read the utena config: %w", err)
+	}
+
+	client := map[string]any{}
+	if existing, found := cfg["client"]; found {
+		m, ok := existing.(map[string]any)
+		if !ok {
+			return fmt.Errorf("failed to update the utena config: client is not an object")
+		}
+		client = m
+	}
+	if client["server"] == a.options.ServerURL {
+		return nil
+	}
+	client["server"] = a.options.ServerURL
+	cfg["client"] = client
+
+	path, err := util.NormalizeFilePath(configPath)
+	if err != nil {
+		return err
+	}
+	if err := util.WriteJSONMap(path, cfg); err != nil {
+		return fmt.Errorf("failed to write the utena config: %w", err)
+	}
+	return nil
+}
+
 func (a *App) Sync(ctx *app.Context) error {
 	if err := removeOrphans(); err != nil {
 		return fmt.Errorf("failed to remove the old utena config: %w", err)
@@ -85,7 +264,16 @@ func (a *App) Sync(ctx *app.Context) error {
 		return fmt.Errorf("failed to remove the old utena git hook: %w", err)
 	}
 
-	return nil
+	result, err := a.Generate(ctx)
+	if err != nil {
+		return err
+	}
+
+	if err := app.SyncAppFiles(result.FileMap, result.DestDir); err != nil {
+		return fmt.Errorf("failed to sync app files: %w", err)
+	}
+
+	return a.syncClientConfig()
 }
 
 // removeGitHook clears the post-checkout hook the old utena installed in the
