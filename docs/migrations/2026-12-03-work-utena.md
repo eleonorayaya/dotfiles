@@ -1,18 +1,20 @@
 # Utena server: setting up the work and personal machines
 
-The `work` profile runs one utena server as a LaunchAgent (`sh.shizuku.utena-server`, SQLite at `~/utena/record.db`) and points the utena CLI at it on `http://127.0.0.1:8484`. The `personal` profile runs no server: its CLI uses the homelab server, whose URL you keep in `~/.config/shizuku/secrets.env`. `sync` never removes anything, so a work machine that had the old utena keeps its pieces until you remove them. Run the steps below once, in this order: sync, token, install. Nothing here contains a secret value.
+The `work` profile runs one utena server as a LaunchAgent (`sh.shizuku.utena-server`, SQLite at `~/utena/record.db`) next to a Dolt server for `work` commands (`sh.shizuku.utena-dolt`, data in `~/utena/dolt`) and points the utena CLI at it on `http://127.0.0.1:8484`. The `personal` profile runs no server and no Dolt: its CLI uses the homelab server, whose URL you keep in `~/.config/shizuku/secrets.env`. `sync` never removes anything, so a work machine that had the old utena keeps its pieces until you remove them. Run the steps below once, in this order: sync, token, install. Nothing here contains a secret value.
 
 ## 1. Work: Pre-checks
 
 ```bash
 lsof -nP -iTCP:8484 -sTCP:LISTEN
 lsof -nP -iTCP:3333 -sTCP:LISTEN
+lsof -nP -iTCP:31411 -sTCP:LISTEN
+lsof +D ~/utena/dolt
 pgrep -fl utena
 launchctl list | grep -i utena
 ls ~/Library/LaunchAgents | grep -i utena
 ```
 
-8484 must print nothing. 3333 and `pgrep` show the old utena daemon: quit it. Remove an old agent with `launchctl bootout gui/$(id -u)/LABEL` and delete its plist. Check that no cloud sync or backup tool copies `~/utena`: a synced SQLite `-wal` file can corrupt the database.
+8484 and 31411 must print nothing (31411 is Dolt's port; never use 3308, which is bd's own default), and `~/utena/dolt` must not be in use by another Dolt. 3333 and `pgrep` show the old utena daemon: quit it. Remove an old agent with `launchctl bootout gui/$(id -u)/LABEL` and delete its plist. Check that no cloud sync or backup tool copies `~/utena`: a synced SQLite `-wal` file can corrupt the database.
 
 ## 2. Work: Sync
 
@@ -23,7 +25,7 @@ git pull --ff-only
 task run -- --profile work sync
 ```
 
-This writes the LaunchAgent plist and `client.server` in `~/Library/Application Support/utena/config.json` (the other keys stay), removes the old `~/.config/utena/daemon.json` and `theme.json`, and unsets `hook.utena.*`. Nothing is loaded yet. The profile comes from `--profile` or `profile:` in `~/.config/shizuku/shizuku.yml`.
+This writes the two LaunchAgent plists (server and Dolt) and `client.server` in `~/Library/Application Support/utena/config.json` (the other keys stay), removes the old `~/.config/utena/daemon.json` and `theme.json`, and unsets `hook.utena.*`. Nothing is loaded yet. The profile comes from `--profile` or `profile:` in `~/.config/shizuku/shizuku.yml`.
 
 ## 3. Work: Token
 
@@ -41,7 +43,7 @@ mkdir -p "$(dirname "$f")"
 task run -- --profile work install
 ```
 
-This builds utena `next` into `~/go/bin` and loads the agent, so the server starts. If it reports a launchctl error, run it again.
+This installs `dolt` and `bd` with brew, builds utena `next` into `~/go/bin`, creates `~/utena/dolt`, and loads the Dolt agent and then the server agent. The first `utena work` or `project` command creates the database `ut` in Dolt; there is nothing to run. If it reports a launchctl error for either agent, run it again.
 
 ## 5. Work: Remove the old binaries
 
@@ -82,18 +84,21 @@ utena config set host NAME
 
 ```bash
 launchctl print gui/$(id -u)/sh.shizuku.utena-server | head -5
+launchctl print gui/$(id -u)/sh.shizuku.utena-dolt | head -5
 ls -l ~/utena/record.db
+ls ~/utena/dolt
 tail ~/Library/Logs/utena-server.log
+tail ~/Library/Logs/utena-dolt.log
 utena host ls
 ```
 
-The agent is loaded, `record.db` exists, the log shows no repeating errors, and `utena host ls` lists `NAME`.
+Both agents are loaded, `record.db` and `~/utena/dolt` exist, neither log shows repeating errors, `utena host ls` lists `NAME`, and a `utena work` command no longer says "unavailable".
 
 ## Later
 
-- `install` and `upgrade` restart the server after rebuilding utena and reload it if the plist changed; `sync` never touches it.
-- Backup: `launchctl bootout gui/$(id -u)/sh.shizuku.utena-server`, copy `~/utena/record.db*`, then `task run -- --profile work install`.
-- Rollback: drop `SQLite` from the work profile, run `launchctl bootout gui/$(id -u)/sh.shizuku.utena-server`, remove `~/Library/LaunchAgents/sh.shizuku.utena-server.plist` and `~/.config/shizuku/utena-server.loaded.plist`. `record.db` stays until you delete it.
+- `install` and `upgrade` restart the server after rebuilding utena. Only `upgrade` restarts Dolt, because it may replace the Dolt binary. Either reloads an agent whose plist changed; `sync` never touches them.
+- Backup: `launchctl bootout gui/$(id -u)/sh.shizuku.utena-dolt` and `launchctl bootout gui/$(id -u)/sh.shizuku.utena-server`, copy `~/utena/dolt` and `~/utena/record.db*`, then `task run -- --profile work install`.
+- Rollback: drop `SQLite` from the work profile, boot out both labels (`sh.shizuku.utena-dolt`, `sh.shizuku.utena-server`) the same way, and remove both plists in `~/Library/LaunchAgents` and both `~/.config/shizuku/<label>.loaded.plist` files. `record.db` and `~/utena/dolt` stay until you delete them.
 
 ## 9. Personal: Sync
 
@@ -101,7 +106,7 @@ The agent is loaded, `record.db` exists, the log shows no repeating errors, and 
 task run -- --profile personal sync
 ```
 
-This sets `client.server` to the homelab URL. No server and no agent.
+This sets `client.server` to the homelab URL. No server, no Dolt and no agent.
 
 ## 10. Personal: Token and host
 

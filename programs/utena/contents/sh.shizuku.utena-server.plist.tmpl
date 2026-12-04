@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>Label</key>
-	<string>{{.Label}}</string>
+	<string>{{.ServerLabel}}</string>
 	<key>ProgramArguments</key>
 	<array>
 		<string>{{.Binary}}</string>
@@ -11,6 +11,11 @@
 		<string>--sqlite</string>
 		<string>{{.SQLite}}</string>
 	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PATH</key>
+		<string>{{.Path}}</string>
+	</dict>
 	<key>RunAtLoad</key>
 	<true/>
 	<key>KeepAlive</key>

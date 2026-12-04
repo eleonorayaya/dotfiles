@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	"github.com/eleonorayaya/shizuku/app"
+	"github.com/eleonorayaya/shizuku/pkg"
 	"github.com/eleonorayaya/shizuku/util"
 )
 
@@ -32,11 +33,12 @@ const (
 
 const (
 	serverLabel = "sh.shizuku.utena-server"
+	doltLabel   = "sh.shizuku.utena-dolt"
+	doltDir     = "~/utena/dolt"
+	agentPath   = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 	plistDir    = "~/Library/LaunchAgents/"
-	plistName   = serverLabel + ".plist"
 	configPath  = "~/Library/Application Support/utena/config.json"
 	markerDir   = "~/.config/shizuku"
-	markerPath  = markerDir + "/utena-server.loaded.plist"
 )
 
 type Options struct {
@@ -57,6 +59,18 @@ func (a *App) Name() string {
 }
 
 func (a *App) Install(ctx *app.Context) error {
+	if a.options.SQLite != "" {
+		if err := pkg.Install(pkg.Spec{Brew: "dolt", Bin: "dolt"}); err != nil {
+			return fmt.Errorf("failed to install dolt: %w", err)
+		}
+		if err := pkg.Install(pkg.Spec{Brew: "beads", Bin: "bd"}); err != nil {
+			return fmt.Errorf("failed to install bd: %w", err)
+		}
+		if err := util.EnsureDirExists(doltDir); err != nil {
+			return err
+		}
+	}
+
 	if err := dropCloneOnOtherBranch("~/" + cloneDir); err != nil {
 		return err
 	}
@@ -72,28 +86,41 @@ func (a *App) Install(ctx *app.Context) error {
 		return fmt.Errorf("failed to install utena: %s: %w", string(output), err)
 	}
 
-	return a.startServer()
+	return a.startAgents()
 }
 
-func (a *App) startServer() error {
+func (a *App) startAgents() error {
 	if a.options.SQLite == "" {
 		return nil
 	}
 
-	plistPath := plistDir + plistName
+	upgrading, err := pkg.Upgrading()
+	if err != nil {
+		return fmt.Errorf("failed to read the installer mode: %w", err)
+	}
+
+	return errors.Join(
+		startAgent(doltLabel, upgrading),
+		startAgent(serverLabel, true),
+	)
+}
+
+func startAgent(label string, restart bool) error {
+	plistPath := plistDir + label + ".plist"
+	markerPath := markerDir + "/" + label + ".loaded.plist"
 	plist, err := util.ReadFileIfExists(plistPath)
 	if err != nil {
 		return err
 	}
 	if plist == nil {
-		slog.Info("the utena server plist is not generated yet, run sync and then install again")
+		slog.Info("the plist is not generated yet, run sync and then install again", "label", label)
 		return nil
 	}
 
 	domain := "gui/" + strconv.Itoa(os.Getuid())
-	target := domain + "/" + serverLabel
+	target := domain + "/" + label
 	if util.Run("", "launchctl", "print", target) != nil {
-		return loadServer(domain, plistPath, plist)
+		return loadAgent(label, domain, plistPath, markerPath, plist)
 	}
 
 	marker, err := util.ReadFileIfExists(markerPath)
@@ -101,25 +128,28 @@ func (a *App) startServer() error {
 		return err
 	}
 	if bytes.Equal(plist, marker) {
+		if !restart {
+			return nil
+		}
 		if err := util.Run("", "launchctl", "kickstart", "-k", target); err != nil {
-			return fmt.Errorf("failed to restart the utena server: %w", err)
+			return fmt.Errorf("failed to restart %s: %w", label, err)
 		}
 		return nil
 	}
 
 	if err := util.Run("", "launchctl", "bootout", target); err != nil {
-		return fmt.Errorf("failed to unload the utena server: %w", err)
+		return fmt.Errorf("failed to unload %s: %w", label, err)
 	}
-	return loadServer(domain, plistPath, plist)
+	return loadAgent(label, domain, plistPath, markerPath, plist)
 }
 
-func loadServer(domain, plistPath string, plist []byte) error {
+func loadAgent(label, domain, plistPath, markerPath string, plist []byte) error {
 	normalized, err := util.NormalizeFilePath(plistPath)
 	if err != nil {
 		return err
 	}
 	if err := util.Run("", "launchctl", "bootstrap", domain, normalized); err != nil {
-		return fmt.Errorf("failed to load the utena server (run install again): %w", err)
+		return fmt.Errorf("failed to load %s (run install again): %w", label, err)
 	}
 
 	if err := util.EnsureDirExists(markerDir); err != nil {
@@ -130,7 +160,7 @@ func loadServer(domain, plistPath string, plist []byte) error {
 		return err
 	}
 	if err := os.WriteFile(marker, plist, 0o644); err != nil {
-		return fmt.Errorf("failed to record the loaded utena server plist: %w", err)
+		return fmt.Errorf("failed to record the loaded %s plist: %w", label, err)
 	}
 	return nil
 }
@@ -174,11 +204,19 @@ func (a *App) Generate(ctx *app.Context) (*app.GenerateResult, error) {
 	if err != nil {
 		return nil, err
 	}
+	dolt, err := util.NormalizeFilePath(doltDir)
+	if err != nil {
+		return nil, err
+	}
 	data := map[string]any{
-		"Label":  serverLabel,
-		"Binary": filepath.Join(home, "go", "bin", "utena"),
-		"SQLite": sqlite,
-		"Log":    filepath.Join(home, "Library", "Logs", "utena-server.log"),
+		"ServerLabel": serverLabel,
+		"Binary":      filepath.Join(home, "go", "bin", "utena"),
+		"SQLite":      sqlite,
+		"Log":         filepath.Join(home, "Library", "Logs", "utena-server.log"),
+		"DoltLabel":   doltLabel,
+		"DoltDir":     dolt,
+		"DoltLog":     filepath.Join(home, "Library", "Logs", "utena-dolt.log"),
+		"Path":        agentPath,
 	}
 	fileMap, err := app.GenerateAppFiles("utena", contents, data, ctx.OutDir)
 	if err != nil {
