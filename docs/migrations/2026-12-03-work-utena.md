@@ -2,9 +2,7 @@
 
 The `work` profile runs one utena server as a LaunchAgent (`sh.shizuku.utena-server`, SQLite at `~/utena/record.db`) and points the utena CLI at it on `http://127.0.0.1:8484`. The `personal` profile runs no server: its CLI uses the homelab server, whose URL you keep in `~/.config/shizuku/secrets.env`. `sync` never removes anything, so a work machine that had the old utena keeps its pieces until you remove them. Run the steps below once, in this order: sync, token, install. Nothing here contains a secret value.
 
-## Work
-
-### 1. Pre-checks
+## 1. Work: Pre-checks
 
 ```bash
 lsof -nP -iTCP:8484 -sTCP:LISTEN
@@ -16,7 +14,7 @@ ls ~/Library/LaunchAgents | grep -i utena
 
 8484 must print nothing. 3333 and `pgrep` show the old utena daemon: quit it. Remove an old agent with `launchctl bootout gui/$(id -u)/LABEL` and delete its plist. Check that no cloud sync or backup tool copies `~/utena`: a synced SQLite `-wal` file can corrupt the database.
 
-### 2. Sync
+## 2. Work: Sync
 
 From the dotfiles checkout:
 
@@ -27,7 +25,7 @@ task run -- --profile work sync
 
 This writes the LaunchAgent plist and `client.server` in `~/Library/Application Support/utena/config.json` (the other keys stay), removes the old `~/.config/utena/daemon.json` and `theme.json`, and unsets `hook.utena.*`. Nothing is loaded yet. The profile comes from `--profile` or `profile:` in `~/.config/shizuku/shizuku.yml`.
 
-### 3. Token
+## 3. Work: Token
 
 The server exits without a token of at least 32 characters, so create it before the install loads the agent. The command creates the file once and never prints it:
 
@@ -37,7 +35,7 @@ mkdir -p "$(dirname "$f")"
 [ -e "$f" ] || ( umask 077; openssl rand -hex 32 > "$f" )
 ```
 
-### 4. Install
+## 4. Work: Install
 
 ```bash
 task run -- --profile work install
@@ -45,7 +43,7 @@ task run -- --profile work install
 
 This builds utena `next` into `~/go/bin` and loads the agent, so the server starts. If it reports a launchctl error, run it again.
 
-### 5. Remove the old binaries
+## 5. Work: Remove the old binaries
 
 `~/.local/bin` comes before `~/go/bin` on PATH, so the old `utena` shadows the new one for your own commands (the agent uses `~/go/bin/utena` by its full path).
 
@@ -57,7 +55,7 @@ which -a utena
 
 `which -a utena` lists only `~/go/bin/utena`.
 
-### 6. Remove the rest of the old utena
+## 6. Work: Remove the rest of the old utena
 
 ```bash
 claude plugin uninstall utena-claude@utena || true
@@ -72,7 +70,7 @@ sketchybar --reload
 
 `|| true` skips what the machine never had. The `grep` and `git config` lines must print nothing. Reload kitty (ctrl+shift+f5), restart the tuios daemon, and open new shells and Claude sessions. If `claude mcp list` shows an old utena server, remove it with `claude mcp remove -s user NAME`.
 
-### 7. Host
+## 7. Work: Host
 
 ```bash
 utena config set host NAME
@@ -80,7 +78,7 @@ utena config set host NAME
 
 `NAME` is your label for this machine: lowercase letters, digits and hyphens. It is stored next to `client.server`, and later syncs keep it.
 
-### 8. Check
+## 8. Work: Check
 
 ```bash
 launchctl print gui/$(id -u)/sh.shizuku.utena-server | head -5
@@ -91,15 +89,13 @@ utena host ls
 
 The agent is loaded, `record.db` exists, the log shows no repeating errors, and `utena host ls` lists `NAME`.
 
-### Later
+## Later
 
 - `install` and `upgrade` restart the server after rebuilding utena and reload it if the plist changed; `sync` never touches it.
 - Backup: `launchctl bootout gui/$(id -u)/sh.shizuku.utena-server`, copy `~/utena/record.db*`, then `task run -- --profile work install`.
 - Rollback: drop `SQLite` from the work profile, run `launchctl bootout gui/$(id -u)/sh.shizuku.utena-server`, remove `~/Library/LaunchAgents/sh.shizuku.utena-server.plist` and `~/.config/shizuku/utena-server.loaded.plist`. `record.db` stays until you delete it.
 
-## Personal
-
-### 1. Sync
+## 9. Personal: Sync
 
 ```bash
 task run -- --profile personal sync
@@ -107,7 +103,7 @@ task run -- --profile personal sync
 
 This sets `client.server` to the homelab URL. No server and no agent.
 
-### 2. Token and host
+## 10. Personal: Token and host
 
 Copy the homelab server's token from your password manager, then pipe it from the clipboard so it is not echoed in the terminal or stored in the repo. This assumes the homelab server uses token auth.
 
@@ -116,7 +112,7 @@ pbpaste | utena config set token
 utena config set host NAME
 ```
 
-### 3. Check
+## 11. Personal: Check
 
 ```bash
 utena host ls

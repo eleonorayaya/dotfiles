@@ -32,10 +32,11 @@ const (
 
 const (
 	serverLabel = "sh.shizuku.utena-server"
-	destDir     = "~/Library/"
-	plistFile   = "LaunchAgents/" + serverLabel + ".plist"
-	configFile  = "Application Support/utena/config.json"
-	loadedCopy  = "~/.config/shizuku/utena-server.loaded.plist"
+	plistDir    = "~/Library/LaunchAgents/"
+	plistName   = serverLabel + ".plist"
+	configPath  = "~/Library/Application Support/utena/config.json"
+	markerDir   = "~/.config/shizuku"
+	markerPath  = markerDir + "/utena-server.loaded.plist"
 )
 
 type Options struct {
@@ -79,7 +80,7 @@ func (a *App) startServer() error {
 		return nil
 	}
 
-	plistPath := "~/Library/" + plistFile
+	plistPath := plistDir + plistName
 	plist, err := util.ReadFileIfExists(plistPath)
 	if err != nil {
 		return err
@@ -89,17 +90,17 @@ func (a *App) startServer() error {
 		return nil
 	}
 
-	target := "gui/" + strconv.Itoa(os.Getuid()) + "/" + serverLabel
 	domain := "gui/" + strconv.Itoa(os.Getuid())
+	target := domain + "/" + serverLabel
 	if util.Run("", "launchctl", "print", target) != nil {
-		return loadServer(domain, plistPath)
+		return loadServer(domain, plistPath, plist)
 	}
 
-	loaded, err := util.ReadFileIfExists(loadedCopy)
+	marker, err := util.ReadFileIfExists(markerPath)
 	if err != nil {
 		return err
 	}
-	if bytes.Equal(plist, loaded) {
+	if bytes.Equal(plist, marker) {
 		if err := util.Run("", "launchctl", "kickstart", "-k", target); err != nil {
 			return fmt.Errorf("failed to restart the utena server: %w", err)
 		}
@@ -109,10 +110,10 @@ func (a *App) startServer() error {
 	if err := util.Run("", "launchctl", "bootout", target); err != nil {
 		return fmt.Errorf("failed to unload the utena server: %w", err)
 	}
-	return loadServer(domain, plistPath)
+	return loadServer(domain, plistPath, plist)
 }
 
-func loadServer(domain, plistPath string) error {
+func loadServer(domain, plistPath string, plist []byte) error {
 	normalized, err := util.NormalizeFilePath(plistPath)
 	if err != nil {
 		return err
@@ -121,14 +122,17 @@ func loadServer(domain, plistPath string) error {
 		return fmt.Errorf("failed to load the utena server (run install again): %w", err)
 	}
 
-	copyPath, err := util.NormalizeFilePath(loadedCopy)
+	if err := util.EnsureDirExists(markerDir); err != nil {
+		return err
+	}
+	marker, err := util.NormalizeFilePath(markerPath)
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(copyPath), 0o755); err != nil {
-		return fmt.Errorf("failed to create %s: %w", filepath.Dir(copyPath), err)
+	if err := os.WriteFile(marker, plist, 0o644); err != nil {
+		return fmt.Errorf("failed to record the loaded utena server plist: %w", err)
 	}
-	return util.CopyFile(normalized, copyPath)
+	return nil
 }
 
 // dropCloneOnOtherBranch removes the build clone if it has another branch
@@ -157,63 +161,65 @@ func (a *App) Env() (*app.EnvSetup, error) {
 }
 
 func (a *App) Generate(ctx *app.Context) (*app.GenerateResult, error) {
-	result := &app.GenerateResult{FileMap: map[string]string{}, DestDir: destDir}
-
-	if a.options.SQLite != "" {
-		home, err := os.UserHomeDir()
-		if err != nil {
-			return nil, fmt.Errorf("failed to find home dir: %w", err)
-		}
-		sqlite, err := util.NormalizeFilePath(a.options.SQLite)
-		if err != nil {
-			return nil, err
-		}
-		data := map[string]any{
-			"Label":  serverLabel,
-			"Binary": filepath.Join(home, "go", "bin", "utena"),
-			"SQLite": sqlite,
-			"Log":    filepath.Join(home, "Library", "Logs", "utena-server.log"),
-		}
-		fileMap, err := app.GenerateAppFiles("utena", contents, data, ctx.OutDir)
-		if err != nil {
-			return nil, fmt.Errorf("failed to generate app files: %w", err)
-		}
-		result.FileMap = fileMap
+	result := &app.GenerateResult{FileMap: map[string]string{}, DestDir: plistDir}
+	if a.options.SQLite == "" {
+		return result, nil
 	}
 
-	if a.options.ServerURL != "" {
-		path, err := a.generateClientConfig(filepath.Join(ctx.OutDir, "utena"))
-		if err != nil {
-			return nil, err
-		}
-		result.FileMap[configFile] = path
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil, fmt.Errorf("failed to find home dir: %w", err)
 	}
-
+	sqlite, err := util.NormalizeFilePath(a.options.SQLite)
+	if err != nil {
+		return nil, err
+	}
+	data := map[string]any{
+		"Label":  serverLabel,
+		"Binary": filepath.Join(home, "go", "bin", "utena"),
+		"SQLite": sqlite,
+		"Log":    filepath.Join(home, "Library", "Logs", "utena-server.log"),
+	}
+	fileMap, err := app.GenerateAppFiles("utena", contents, data, ctx.OutDir)
+	if err != nil {
+		return nil, fmt.Errorf("failed to generate app files: %w", err)
+	}
+	result.FileMap = fileMap
 	return result, nil
 }
 
-func (a *App) generateClientConfig(appOutDir string) (string, error) {
-	cfg, err := util.ReadJSONMap(destDir + configFile)
+func (a *App) syncClientConfig() error {
+	if a.options.ServerURL == "" {
+		return nil
+	}
+
+	cfg, err := util.ReadJSONMap(configPath)
 	if err != nil {
-		return "", fmt.Errorf("failed to read the utena config: %w", err)
+		return fmt.Errorf("failed to read the utena config: %w", err)
 	}
 
 	client := map[string]any{}
 	if existing, found := cfg["client"]; found {
 		m, ok := existing.(map[string]any)
 		if !ok {
-			return "", fmt.Errorf("failed to update the utena config: client is not an object")
+			return fmt.Errorf("failed to update the utena config: client is not an object")
 		}
 		client = m
+	}
+	if client["server"] == a.options.ServerURL {
+		return nil
 	}
 	client["server"] = a.options.ServerURL
 	cfg["client"] = client
 
-	path := filepath.Join(appOutDir, configFile)
-	if err := util.WriteJSONMap(path, cfg); err != nil {
-		return "", fmt.Errorf("failed to write the utena config: %w", err)
+	path, err := util.NormalizeFilePath(configPath)
+	if err != nil {
+		return err
 	}
-	return path, nil
+	if err := util.WriteJSONMap(path, cfg); err != nil {
+		return fmt.Errorf("failed to write the utena config: %w", err)
+	}
+	return nil
 }
 
 func (a *App) Sync(ctx *app.Context) error {
@@ -234,7 +240,7 @@ func (a *App) Sync(ctx *app.Context) error {
 		return fmt.Errorf("failed to sync app files: %w", err)
 	}
 
-	return nil
+	return a.syncClientConfig()
 }
 
 // removeGitHook clears the post-checkout hook the old utena installed in the

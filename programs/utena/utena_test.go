@@ -193,7 +193,7 @@ func writeFile(t *testing.T, path, content string) {
 	}
 }
 
-func configPath(home string) string {
+func liveConfig(home string) string {
 	return filepath.Join(home, "Library", "Application Support", "utena", "config.json")
 }
 
@@ -201,7 +201,7 @@ func plistPath(home string) string {
 	return filepath.Join(home, "Library", "LaunchAgents", serverLabel+".plist")
 }
 
-func copyPath(home string) string {
+func markerFile(home string) string {
 	return filepath.Join(home, ".config", "shizuku", "utena-server.loaded.plist")
 }
 
@@ -225,13 +225,13 @@ func TestGeneratePlist(t *testing.T) {
 
 	result := generate(t, Options{SQLite: "~/utena/record.db"})
 
-	if result.DestDir != "~/Library/" {
+	if result.DestDir != "~/Library/LaunchAgents/" {
 		t.Errorf("DestDir = %q", result.DestDir)
 	}
 	if len(result.FileMap) != 1 {
 		t.Fatalf("FileMap = %v, want only the plist", result.FileMap)
 	}
-	plist := readFile(t, result.FileMap[plistFile])
+	plist := readFile(t, result.FileMap[plistName])
 
 	var parsed struct{}
 	if err := xml.Unmarshal([]byte(plist), &parsed); err != nil {
@@ -257,7 +257,12 @@ func TestGeneratePlist(t *testing.T) {
 	}
 }
 
-func TestGenerateClientConfig(t *testing.T) {
+func syncClient(t *testing.T, url string) error {
+	t.Helper()
+	return New(Options{ServerURL: url}).syncClientConfig()
+}
+
+func TestSyncClientConfig(t *testing.T) {
 	const existing = `{
   "client": {"host": "laptop", "timeout": "5s", "server": "http://old"},
   "server": {"listen": "127.0.0.1:9000"},
@@ -294,25 +299,25 @@ func TestGenerateClientConfig(t *testing.T) {
 			home := t.TempDir()
 			t.Setenv("HOME", home)
 			if tc.existing != "" {
-				writeFile(t, configPath(home), tc.existing)
+				writeFile(t, liveConfig(home), tc.existing)
 			}
 
-			result, err := New(Options{ServerURL: "https://utena.example"}).Generate(&app.Context{OutDir: t.TempDir()})
+			err := syncClient(t, "https://utena.example")
 
-			if tc.existing != "" && readFile(t, configPath(home)) != tc.existing {
-				t.Error("Generate changed the live config")
-			}
 			if tc.wantErr {
 				if err == nil {
-					t.Fatal("Generate succeeded")
+					t.Fatal("syncClientConfig succeeded")
+				}
+				if readFile(t, liveConfig(home)) != tc.existing {
+					t.Error("the live config changed on an error")
 				}
 				return
 			}
 			if err != nil {
-				t.Fatalf("Generate: %v", err)
+				t.Fatalf("syncClientConfig: %v", err)
 			}
 			var got map[string]any
-			if err := json.Unmarshal([]byte(readFile(t, result.FileMap[configFile])), &got); err != nil {
+			if err := json.Unmarshal([]byte(readFile(t, liveConfig(home))), &got); err != nil {
 				t.Fatal(err)
 			}
 			gotJSON, _ := json.Marshal(got)
@@ -321,6 +326,60 @@ func TestGenerateClientConfig(t *testing.T) {
 				t.Errorf("config = %s, want %s", gotJSON, wantJSON)
 			}
 		})
+	}
+}
+
+func TestSyncClientConfigKeepsTheFileMode(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	writeFile(t, liveConfig(home), `{"client":{"host":"laptop"}}`)
+	if err := os.Chmod(liveConfig(home), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := syncClient(t, "https://utena.example"); err != nil {
+		t.Fatalf("syncClientConfig: %v", err)
+	}
+
+	info, err := os.Stat(liveConfig(home))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o600 {
+		t.Errorf("mode = %v, want 0600", info.Mode().Perm())
+	}
+	if _, err := os.Stat(liveConfig(home) + ".bak"); !os.IsNotExist(err) {
+		t.Errorf("a .bak was made: %v", err)
+	}
+}
+
+func TestSyncClientConfigLeavesAnUpToDateFileAlone(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	const compact = `{"client":{"server":"https://utena.example","host":"laptop"},"work":{"port":1}}`
+	writeFile(t, liveConfig(home), compact)
+
+	for range 2 {
+		if err := syncClient(t, "https://utena.example"); err != nil {
+			t.Fatalf("syncClientConfig: %v", err)
+		}
+	}
+
+	if got := readFile(t, liveConfig(home)); got != compact {
+		t.Errorf("config = %q, want it untouched", got)
+	}
+}
+
+func TestSyncClientConfigWithoutAServerURLWritesNothing(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+
+	if err := syncClient(t, ""); err != nil {
+		t.Fatalf("syncClientConfig: %v", err)
+	}
+
+	if _, err := os.Stat(liveConfig(home)); !os.IsNotExist(err) {
+		t.Errorf("config written without a server URL: %v", err)
 	}
 }
 
@@ -343,8 +402,15 @@ func TestSyncWritesFilesAndNeverCallsLaunchctl(t *testing.T) {
 	if !strings.Contains(readFile(t, plistPath(home)), "--sqlite") {
 		t.Error("plist not written")
 	}
-	if !strings.Contains(readFile(t, configPath(home)), "http://127.0.0.1:8484") {
+	if !strings.Contains(readFile(t, liveConfig(home)), "http://127.0.0.1:8484") {
 		t.Error("client config not written")
+	}
+	first := readFile(t, plistPath(home))
+	if err := a.Sync(&app.Context{OutDir: t.TempDir()}); err != nil {
+		t.Fatalf("Sync: %v", err)
+	}
+	if readFile(t, plistPath(home)) != first {
+		t.Error("a second sync changed the plist")
 	}
 }
 
@@ -360,7 +426,7 @@ func TestSyncPersonalWritesOnlyTheClientConfig(t *testing.T) {
 	if _, err := os.Stat(plistPath(home)); !os.IsNotExist(err) {
 		t.Errorf("plist written without SQLite: %v", err)
 	}
-	if !strings.Contains(readFile(t, configPath(home)), "https://utena.example") {
+	if !strings.Contains(readFile(t, liveConfig(home)), "https://utena.example") {
 		t.Error("client config not written")
 	}
 }
@@ -401,6 +467,9 @@ func newFakeLaunchctl(t *testing.T, loaded bool) *fakeLaunchctl {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin)
+	if found, err := exec.LookPath("launchctl"); err != nil || filepath.Dir(found) != bin {
+		t.Fatalf("launchctl resolves to %q (%v), want the fake in %s", found, err, bin)
+	}
 	return f
 }
 
@@ -452,7 +521,7 @@ func TestStartServer(t *testing.T) {
 				writeFile(t, plistPath(home), tc.plist)
 			}
 			if tc.copy != "" {
-				writeFile(t, copyPath(home), tc.copy)
+				writeFile(t, markerFile(home), tc.copy)
 			}
 			opts := Options{SQLite: "~/utena/record.db"}
 			if tc.noOptions {
@@ -471,7 +540,7 @@ func TestStartServer(t *testing.T) {
 				t.Errorf("launchctl calls = %v, want %v", got, tc.want)
 			}
 			gotCopy := ""
-			if data, err := os.ReadFile(copyPath(home)); err == nil {
+			if data, err := os.ReadFile(markerFile(home)); err == nil {
 				gotCopy = string(data)
 			}
 			if gotCopy != tc.wantCopy {
@@ -486,7 +555,7 @@ func TestStartServerCallArguments(t *testing.T) {
 	t.Setenv("HOME", home)
 	fake := newFakeLaunchctl(t, true)
 	writeFile(t, plistPath(home), "v1")
-	writeFile(t, copyPath(home), "v1")
+	writeFile(t, markerFile(home), "v1")
 	a := New(Options{SQLite: "~/utena/record.db"})
 
 	if err := a.startServer(); err != nil {
@@ -514,14 +583,14 @@ func TestStartServerFailedReloadHealsOnTheNextRun(t *testing.T) {
 	t.Setenv("HOME", home)
 	fake := newFakeLaunchctl(t, true)
 	writeFile(t, plistPath(home), "v2")
-	writeFile(t, copyPath(home), "v1")
+	writeFile(t, markerFile(home), "v1")
 	a := New(Options{SQLite: "~/utena/record.db"})
 	fake.setBootstrapFailing(t, true)
 
 	if err := a.startServer(); err == nil {
 		t.Fatal("startServer succeeded with a failing bootstrap")
 	}
-	if got := readFile(t, copyPath(home)); got != "v1" {
+	if got := readFile(t, markerFile(home)); got != "v1" {
 		t.Errorf("loaded copy = %q after the failure, want v1", got)
 	}
 
@@ -536,7 +605,7 @@ func TestStartServerFailedReloadHealsOnTheNextRun(t *testing.T) {
 	if strings.Join(got, " ") != "bootout bootstrap bootstrap" {
 		t.Errorf("calls = %v, want bootout, bootstrap (failed), bootstrap", got)
 	}
-	if got := readFile(t, copyPath(home)); got != "v2" {
+	if got := readFile(t, markerFile(home)); got != "v2" {
 		t.Errorf("loaded copy = %q, want v2", got)
 	}
 }
