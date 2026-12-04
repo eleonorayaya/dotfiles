@@ -52,6 +52,7 @@ type AgentConfig struct {
 	Marketplaces            map[string]Marketplace
 	DisabledMcpJsonServers  []string
 	AllowedBashCommands     []string
+	SafeBashCommands        []string
 	AllowedToolPermissions  []string
 	SandboxAllowedDomains   []string
 	SandboxAllowRead        []string

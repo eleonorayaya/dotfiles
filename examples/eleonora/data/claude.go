@@ -86,12 +86,9 @@ func ClaudeOptions() claude.Options {
 			"Read(//tmp/**)",
 			"Edit(//tmp/**)",
 		},
-		DeniedBashCommands: []string{
-			"aws",
-			"aws:*",
-		},
-		DefaultMode:  "auto",
-		AdvisorModel: "opus",
+		DeniedBashCommands: deniedBashCommands,
+		DefaultMode:        "auto",
+		AdvisorModel:       "opus",
 		SkillOverrides: map[string]string{
 			"anthropic-skills:artifact-emulator": "off",
 			"anthropic-skills:built-in-browser":  "off",

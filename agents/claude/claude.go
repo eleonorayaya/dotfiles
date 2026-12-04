@@ -63,7 +63,7 @@ func (a *App) Env(agents app.AgentContext) (*app.EnvSetup, error) {
 	}
 	return &app.EnvSetup{
 		ZshenvScripts: []string{secretsEnvSource},
-		InitScripts:   dedupeStrings(sources...),
+		InitScripts:   util.DedupeStrings(sources...),
 	}, nil
 }
 
@@ -122,21 +122,6 @@ func (a *App) Sync(ctx *app.Context, agents app.AgentContext) error {
 	return nil
 }
 
-func dedupeStrings(sources ...[]string) []string {
-	seen := map[string]bool{}
-	out := []string{}
-	for _, src := range sources {
-		for _, s := range src {
-			if seen[s] {
-				continue
-			}
-			seen[s] = true
-			out = append(out, s)
-		}
-	}
-	return out
-}
-
 func mergeStringsIntoAnySlice(existing []any, additions []string) []any {
 	seen := map[string]bool{}
 	for _, entry := range existing {
@@ -167,7 +152,7 @@ func (a *App) alwaysOnPluginIDs() []string {
 	for _, m := range a.opts.Mods {
 		modPlugins = append(modPlugins, m.PluginID())
 	}
-	return dedupeStrings(a.opts.AlwaysOnPlugins, modPlugins)
+	return util.DedupeStrings(a.opts.AlwaysOnPlugins, modPlugins)
 }
 
 func (a *App) collectDefaultOffPlugins(agents app.AgentContext) []string {
@@ -176,7 +161,7 @@ func (a *App) collectDefaultOffPlugins(agents app.AgentContext) []string {
 		sources = append(sources, ac.DefaultOffPlugins)
 	}
 	enabled := a.collectPlugins(agents)
-	return slices.DeleteFunc(dedupeStrings(sources...), func(p string) bool {
+	return slices.DeleteFunc(util.DedupeStrings(sources...), func(p string) bool {
 		return slices.Contains(enabled, p)
 	})
 }
@@ -186,7 +171,7 @@ func (a *App) collectPlugins(agents app.AgentContext) []string {
 	for _, ac := range agents.AgentConfigs {
 		sources = append(sources, ac.Plugins)
 	}
-	return dedupeStrings(sources...)
+	return util.DedupeStrings(sources...)
 }
 
 func (a *App) collectUserMcpServers(agents app.AgentContext) map[string]map[string]any {
@@ -202,11 +187,11 @@ func (a *App) collectAllowedCommands(agents app.AgentContext) []string {
 	bashSources := [][]string{a.opts.AllowedBashCommands}
 	toolSources := [][]string{baselineAllowedToolPermissions, a.opts.AllowedToolPermissions}
 	for _, ac := range agents.AgentConfigs {
-		bashSources = append(bashSources, ac.AllowedBashCommands)
+		bashSources = append(bashSources, ac.AllowedBashCommands, ac.SafeBashCommands)
 		toolSources = append(toolSources, ac.AllowedToolPermissions)
 	}
-	bashCmds := dedupeStrings(bashSources...)
-	toolPerms := dedupeStrings(toolSources...)
+	bashCmds := util.DedupeStrings(bashSources...)
+	toolPerms := util.DedupeStrings(toolSources...)
 
 	prefixes := collectBashPrefixes(agents)
 	permissions := make([]string, 0, len(bashCmds)*(1+len(prefixes))+len(toolPerms))
@@ -221,7 +206,7 @@ func (a *App) collectAllowedCommands(agents app.AgentContext) []string {
 }
 
 func (a *App) collectDeniedCommands() []string {
-	cmds := dedupeStrings(a.opts.DeniedBashCommands)
+	cmds := util.DedupeStrings(a.opts.DeniedBashCommands)
 	permissions := make([]string, 0, len(cmds))
 	for _, cmd := range cmds {
 		permissions = append(permissions, "Bash("+cmd+")")
@@ -236,7 +221,7 @@ func collectBashPrefixes(agents app.AgentContext) []string {
 			raw = append(raw, ac.BashCommandPrefix)
 		}
 	}
-	return dedupeStrings(raw)
+	return util.DedupeStrings(raw)
 }
 
 func (a *App) collectMarketplaces(agents app.AgentContext) map[string]app.Marketplace {
@@ -267,7 +252,7 @@ func (a *App) collectDisabledMcpServers(agents app.AgentContext) []string {
 	for _, ac := range agents.AgentConfigs {
 		sources = append(sources, ac.DisabledMcpJsonServers)
 	}
-	return dedupeStrings(sources...)
+	return util.DedupeStrings(sources...)
 }
 
 func (a *App) collectSandboxDomains(agents app.AgentContext) []string {
@@ -275,7 +260,7 @@ func (a *App) collectSandboxDomains(agents app.AgentContext) []string {
 	for _, ac := range agents.AgentConfigs {
 		sources = append(sources, ac.SandboxAllowedDomains)
 	}
-	return dedupeStrings(sources...)
+	return util.DedupeStrings(sources...)
 }
 
 func (a *App) collectSandboxRead(agents app.AgentContext) []string {
@@ -283,7 +268,7 @@ func (a *App) collectSandboxRead(agents app.AgentContext) []string {
 	for _, ac := range agents.AgentConfigs {
 		sources = append(sources, ac.SandboxAllowRead)
 	}
-	return dedupeStrings(sources...)
+	return util.DedupeStrings(sources...)
 }
 
 func (a *App) collectSandboxWrite(agents app.AgentContext) []string {
@@ -291,7 +276,7 @@ func (a *App) collectSandboxWrite(agents app.AgentContext) []string {
 	for _, ac := range agents.AgentConfigs {
 		sources = append(sources, ac.SandboxAllowWrite)
 	}
-	return dedupeStrings(sources...)
+	return util.DedupeStrings(sources...)
 }
 
 func (a *App) collectSandboxExcludedCommands(agents app.AgentContext) []string {
@@ -299,7 +284,7 @@ func (a *App) collectSandboxExcludedCommands(agents app.AgentContext) []string {
 	for _, ac := range agents.AgentConfigs {
 		sources = append(sources, ac.SandboxExcludedCommands)
 	}
-	return dedupeStrings(sources...)
+	return util.DedupeStrings(sources...)
 }
 
 func (a *App) collectHooks(agents app.AgentContext) []app.Hook {
