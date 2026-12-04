@@ -36,6 +36,10 @@ func (a *App) AgentConfig() app.AgentConfig {
 
 The builder collects every enabled app's `AgentConfig()` into a `SyncContext` before agents run. Agents that need this data implement `ContextualSyncer` / `ContextualGenerator` and receive the context as a parameter — see `agents/claude/claude.go` for an example. This keeps language- and tool-specific data out of agent code.
 
+### OpenCode
+
+`AgentConfig.SafeBashCommands` lists the commands the owner accepts running unprompted in an agent with no sandbox: read-only commands, plus `task build|test|lint|fmt` as the one accepted exception (they run the Taskfile). Adding one is a permission decision, reviewed through the pinned test in `examples/eleonora/data`. `AllowedBashCommands` is what Claude takes in addition (it is not enforced as sandbox-only there: `coder` has no sandbox); `agents/opencode` never reads it, so a new `AllowedBashCommands` entry asks in OpenCode until it moves to Safe. `agents/opencode` renders Safe as allows into `~/.config/opencode/opencode.jsonc` (`PREFIX:*` becomes `PREFIX *`), `SandboxExcludedCommands` as asks after them, and `Options.DeniedBashCommands` as denies, last, because OpenCode applies rules in file order and the last match wins. The secret patterns for read and edit and the guard asks (redirects, `--output`, `--watch`, ...) are OpenCode-only and live in `contents/opencode.jsonc.tmpl`. `data/permissions.go` holds the deny list both agents use. The homelab provider holds `{env:...}` placeholders only, never values.
+
 ## Installing Packages
 
 Use `pkg.Install(pkg.Spec{...})` in an app's `Install()`. A spec lists every source; the first that applies wins (brew on macOS; apt, then GitHub release on Linux):

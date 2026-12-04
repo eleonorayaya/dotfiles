@@ -49,6 +49,12 @@ func (a *App) AgentConfig() app.AgentConfig {
 		Marketplaces: map[string]app.Marketplace{
 			"claude-plugins-official": {Repo: "anthropics/claude-plugins-official"},
 		},
+		SafeBashCommands: []string{
+			"task build",
+			"task test",
+			"task lint",
+			"task fmt",
+		},
 		AllowedBashCommands: []string{
 			"go build:*",
 			"go vet:*",

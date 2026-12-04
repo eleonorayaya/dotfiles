@@ -19,7 +19,7 @@ func (a *App) Name() string {
 
 func (a *App) AgentConfig() app.AgentConfig {
 	return app.AgentConfig{
-		AllowedBashCommands: []string{
+		SafeBashCommands: []string{
 			"acli --version:*",
 			"acli jira workitem search:*",
 			"acli jira workitem view:*",
