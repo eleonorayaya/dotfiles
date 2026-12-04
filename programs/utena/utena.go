@@ -61,6 +61,30 @@ func (a *App) Name() string {
 	return "utena"
 }
 
+func (a *App) AgentConfig() app.AgentConfig {
+	return app.AgentConfig{
+		SandboxExcludedCommands: []string{"utena *"},
+		SafeBashCommands: []string{
+			"utena agent ls:*",
+			"utena agent wait:*",
+			"utena pane ls:*",
+			"utena pane capture:*",
+			"utena workspace ls:*",
+			"utena host ls:*",
+			"utena project ls:*",
+			"utena repo ls:*",
+			"utena work ls:*",
+			"utena agent send:*",
+			"utena work note:*",
+			"utena work tag:*",
+			"utena work close:*",
+			"utena work new:*",
+			"utena work take:*",
+			"utena work release:*",
+		},
+	}
+}
+
 func (a *App) Install(ctx *app.Context) error {
 	if a.options.SQLite != "" {
 		if err := pkg.Install(pkg.Spec{Brew: "dolt", Bin: "dolt"}); err != nil {

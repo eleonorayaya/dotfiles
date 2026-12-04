@@ -17,7 +17,7 @@ const configFile = "opencode.jsonc"
 
 var personal = Options{Provider: "homelab", BaseURL: "{env:HOMELAB_LLM_URL}", APIKey: "{env:HOMELAB_LLM_API_KEY}", Large: "qwen3.5-9b", Small: "qwen3.5-9b", Context: 131072}
 
-var guardAsks = []string{"*>*", "*--output*", "*--no-index*", "*--ext-diff*", "*--textconv*", "*--web*", "*--watch*", "* -w*"}
+var guardAsks = []string{"*>*", "*--output*", "*--no-index*", "*--ext-diff*", "*--textconv*", "*--web*", "*--watch*", "gh * -w*"}
 
 func generate(t *testing.T, opts Options, configs ...app.AgentConfig) ([]byte, error) {
 	t.Helper()
@@ -249,13 +249,13 @@ func TestPermissionEditAllowsThenAsksForSensitivePaths(t *testing.T) {
 	}
 }
 
-func TestBashRendersAllowsAsksAndDeniesInFixedOrder(t *testing.T) {
+func TestBashRendersAsksAllowsGuardsAndDeniesInFixedOrder(t *testing.T) {
 	bash := bashRules(t,
 		Options{DeniedBashCommands: []string{"aws", "aws:*"}},
 		app.AgentConfig{SafeBashCommands: []string{"task build", "git show:*", "git status:*"}, SandboxExcludedCommands: []string{"git push *", "pup auth refresh"}},
 	)
 
-	want := []string{"*", "task build", "git show *", "git status *", "git push *", "pup auth refresh"}
+	want := []string{"*", "git push *", "pup auth refresh", "task build", "git show *", "git status *"}
 	want = append(want, guardAsks...)
 	want = append(want, "aws", "aws *")
 	if !slices.Equal(keysOf(bash), want) {
@@ -276,22 +276,29 @@ func TestBashOnlySafeCommandsAreAllowed(t *testing.T) {
 	}
 }
 
-func TestBashAnAskAfterAnAllowWinsAndAnExactAllowStaysExact(t *testing.T) {
+func TestBashASafeEntryBeatsABroaderAskAndAStringInBothListsIsAllowedOnce(t *testing.T) {
 	bash := bashRules(t, Options{DeniedBashCommands: []string{"git push:*"}},
-		app.AgentConfig{SafeBashCommands: []string{"git ls-remote:*", "git push:*", "git diff"}, SandboxExcludedCommands: []string{"git ls-remote *", "git push *"}},
+		app.AgentConfig{
+			SafeBashCommands:        []string{"utena agent ls:*", "git ls-remote:*", "git push:*", "git diff"},
+			SandboxExcludedCommands: []string{"utena *", "git ls-remote *", "git push *"},
+		},
 	)
 
-	if got := keysWith(bash, "allow"); !slices.Equal(got, []string{"git diff"}) {
+	keys := keysOf(bash)
+	if got := keysWith(bash, "allow"); !slices.Equal(got, []string{"utena agent ls *", "git ls-remote *", "git diff"}) {
 		t.Errorf("allows %v", got)
 	}
-	if got := keysWith(bash, "ask"); slices.Contains(got, "git push *") || !slices.Contains(got, "git ls-remote *") {
+	if got := keysWith(bash, "ask"); !slices.Contains(got, "utena *") || slices.Contains(got, "git ls-remote *") || slices.Contains(got, "git push *") {
 		t.Errorf("asks %v", got)
+	}
+	if slices.Index(keys, "utena *") > slices.Index(keys, "utena agent ls *") {
+		t.Errorf("the ask utena * must precede the allow utena agent ls *: %v", keys)
 	}
 	if got := keysWith(bash, "deny"); !slices.Equal(got, []string{"git push *"}) {
 		t.Errorf("denies %v", got)
 	}
 	seen := map[string]bool{}
-	for _, k := range keysOf(bash) {
+	for _, k := range keys {
 		if seen[k] {
 			t.Errorf("duplicate key %q", k)
 		}
@@ -319,37 +326,49 @@ func TestBashSectionOrderDoesNotDependOnTheCollectionOrder(t *testing.T) {
 	for _, configs := range [][]app.AgentConfig{{a, b}, {b, a}} {
 		keys := keysOf(bashRules(t, Options{DeniedBashCommands: []string{"d"}}, configs...))
 		last := slices.Index(keys, "d")
-		firstAsk := slices.IndexFunc(keys, func(k string) bool { return k == "x *" || k == "y *" })
-		lastAllow := slices.IndexFunc(keys, func(k string) bool { return k == "a *" || k == "b *" })
-		if last != len(keys)-1 || firstAsk < lastAllow {
+		lastAsk := slices.IndexFunc(keys, func(k string) bool { return k == "x *" || k == "y *" })
+		firstAllow := slices.IndexFunc(keys, func(k string) bool { return k == "a *" || k == "b *" })
+		if last != len(keys)-1 || lastAsk > firstAllow {
 			t.Errorf("keys %v", keys)
 		}
 	}
 }
 
-func TestBashGuardAsksAreFollowedOnlyByDeniesAndNoAllowFollowsAnAsk(t *testing.T) {
+func TestBashAsksComeBeforeAllowsAndOnlyGuardAsksAndDeniesFollowTheAllows(t *testing.T) {
 	bash := bashRules(t, Options{DeniedBashCommands: []string{"aws:*"}},
 		app.AgentConfig{SafeBashCommands: []string{"git status:*"}, SandboxExcludedCommands: []string{"git push *"}},
 	)
 
-	seenAsk := false
-	for _, e := range bash[1:] {
-		action := value(bash, e.key)
-		if action == "allow" && seenAsk {
-			t.Errorf("allow %q after an ask or deny", e.key)
-		}
-		if action != "allow" {
-			seenAsk = true
-		}
+	keys := keysOf(bash)
+	lastAllow := slices.IndexFunc(keys, func(k string) bool { return value(bash, k) == "allow" })
+	firstAfterAllows := lastAllow + 1
+	if got := keys[firstAfterAllows : firstAfterAllows+len(guardAsks)]; !slices.Equal(got, guardAsks) {
+		t.Errorf("guards %v", got)
 	}
-	start := slices.Index(keysOf(bash), guardAsks[0])
-	tail := bash[start+len(guardAsks):]
-	if !slices.Equal(keysOf(bash[start:start+len(guardAsks)]), guardAsks) {
-		t.Errorf("guards %v", keysOf(bash[start:]))
-	}
-	for _, e := range tail {
-		if value(tail, e.key) != "deny" {
+	for _, e := range bash[firstAfterAllows+len(guardAsks):] {
+		if value(bash, e.key) != "deny" {
 			t.Errorf("%q after the guards is not a deny", e.key)
 		}
+	}
+	for _, e := range bash[1:lastAllow] {
+		if value(bash, e.key) == "deny" {
+			t.Errorf("%q before the allows is a deny", e.key)
+		}
+	}
+	if slices.Index(keys, "git push *") > lastAllow {
+		t.Errorf("asks must precede allows: %v", keys)
+	}
+}
+
+func TestBashOnlyTheGhWebGuardMatchesDashW(t *testing.T) {
+	bash := bashRules(t, Options{}, app.AgentConfig{SafeBashCommands: []string{"utena agent ls:*"}})
+
+	for _, key := range keysOf(bash) {
+		if strings.HasSuffix(key, " -w*") && key != "gh * -w*" {
+			t.Errorf("unexpected -w pattern %q", key)
+		}
+	}
+	if value(bash, "gh * -w*") != "ask" || value(bash, "utena agent ls *") != "allow" {
+		t.Errorf("rules %v", keysOf(bash))
 	}
 }

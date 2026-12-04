@@ -17,6 +17,7 @@ import (
 	"github.com/eleonorayaya/shizuku/programs/buildkite"
 	"github.com/eleonorayaya/shizuku/programs/datadog"
 	"github.com/eleonorayaya/shizuku/programs/git"
+	"github.com/eleonorayaya/shizuku/programs/utena"
 	"github.com/eleonorayaya/shizuku/styles"
 	"github.com/eleonorayaya/shizuku/styles/themes"
 )
@@ -30,6 +31,7 @@ func appsRegisteredInMainThatDeclareBashCommands() []app.AgentConfigProvider {
 		acli.New(),
 		buildkite.New(),
 		datadog.New(),
+		utena.New(utena.Options{}),
 	}
 }
 
@@ -104,12 +106,16 @@ func TestOpenCodeEffectiveBashRulesOverTheRealApps(t *testing.T) {
 		"acli jira workitem attachment list *", "acli jira workitem comment list *",
 		"acli jira workitem comment visibility *", "acli jira workitem link list *",
 		"acli jira workitem link type *", "acli jira workitem watcher list *",
+		"utena agent ls *", "utena agent wait *", "utena pane ls *", "utena pane capture *", "utena workspace ls *",
+		"utena host ls *", "utena project ls *", "utena repo ls *", "utena work ls *",
+		"utena agent send *", "utena work note *", "utena work tag *", "utena work close *", "utena work new *",
+		"utena work take *", "utena work release *",
 	}
 	wantAsk := []string{
 		"*",
 		"swift *", "git add *", "git commit *", "git fetch *", "git pull *", "git push *", "git ls-remote *",
-		"bk *", "pup auth refresh",
-		"*>*", "*--output*", "*--no-index*", "*--ext-diff*", "*--textconv*", "*--web*", "*--watch*", "* -w*",
+		"bk *", "pup auth refresh", "utena *",
+		"*>*", "*--output*", "*--no-index*", "*--ext-diff*", "*--textconv*", "*--web*", "*--watch*", "gh * -w*",
 	}
 	if got := patterns(rules, "allow"); !slices.Equal(got, wantAllow) {
 		t.Errorf("allow list changed, review it:\n got %q\nwant %q", got, wantAllow)
@@ -122,6 +128,33 @@ func TestOpenCodeEffectiveBashRulesOverTheRealApps(t *testing.T) {
 	}
 	if last := rules[len(rules)-1]; last.action != "deny" {
 		t.Errorf("the last rule is %v, want a deny", last)
+	}
+	assertUtenaAskPrecedesItsAllows(t, rules)
+	assertOnlyGuardsAndDeniesFollowTheAllows(t, rules)
+}
+
+func assertUtenaAskPrecedesItsAllows(t *testing.T, rules []rule) {
+	t.Helper()
+	ask := slices.IndexFunc(rules, func(r rule) bool { return r.pattern == "utena *" })
+	for i, r := range rules {
+		if r.action == "allow" && strings.HasPrefix(r.pattern, "utena ") && i < ask {
+			t.Errorf("the allow %q precedes the ask utena *", r.pattern)
+		}
+	}
+}
+
+func assertOnlyGuardsAndDeniesFollowTheAllows(t *testing.T, rules []rule) {
+	t.Helper()
+	lastAllow := -1
+	for i, r := range rules {
+		if r.action == "allow" {
+			lastAllow = i
+		}
+	}
+	for _, r := range rules[lastAllow+1:] {
+		if r.action == "ask" && !strings.HasPrefix(r.pattern, "*") && r.pattern != "gh * -w*" {
+			t.Errorf("the ask %q follows the allows and is not a guard", r.pattern)
+		}
 	}
 }
 
