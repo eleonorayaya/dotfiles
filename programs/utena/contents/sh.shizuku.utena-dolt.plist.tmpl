@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Dolt's root user has no password: the host must stay 127.0.0.1 so only local processes can connect. -->
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>{{.DoltLabel}}</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/bin/env</string>
+		<string>dolt</string>
+		<string>sql-server</string>
+		<string>-H</string>
+		<string>127.0.0.1</string>
+		<string>-P</string>
+		<string>31411</string>
+		<string>--data-dir</string>
+		<string>{{.DoltDir}}</string>
+	</array>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PATH</key>
+		<string>{{.Path}}</string>
+	</dict>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<true/>
+	<key>StandardOutPath</key>
+	<string>{{.DoltLog}}</string>
+	<key>StandardErrorPath</key>
+	<string>{{.DoltLog}}</string>
+</dict>
+</plist>
