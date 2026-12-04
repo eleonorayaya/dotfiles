@@ -61,13 +61,14 @@ func (a *App) Generate(ctx *app.Context, agents app.AgentContext) (*app.Generate
 		return nil, err
 	}
 
+	small := cmp.Or(a.opts.Small, a.opts.Large)
 	data := map[string]any{
 		"Provider": a.opts.Provider,
 		"BaseURL":  a.opts.BaseURL,
 		"APIKey":   a.opts.APIKey,
 		"Large":    a.opts.Large,
-		"Small":    cmp.Or(a.opts.Small, a.opts.Large),
-		"Models":   util.DedupeStrings([]string{a.opts.Large}, []string{a.opts.Small}),
+		"Small":    small,
+		"Models":   util.DedupeStrings([]string{a.opts.Large}, []string{small}),
 		"Context":  a.opts.Context,
 		"Allow":    allow,
 		"Ask":      ask,

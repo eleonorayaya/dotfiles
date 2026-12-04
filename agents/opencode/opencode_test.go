@@ -196,6 +196,16 @@ func TestGenerateWritesASecondModelWhenSmallDiffers(t *testing.T) {
 	}
 }
 
+func TestGenerateUsesTheLargeModelWhenSmallIsEmpty(t *testing.T) {
+	opts := personal
+	opts.Small = ""
+	top := entries(t, render(t, opts))
+	models := child(t, child(t, child(t, top, "provider"), "homelab"), "models")
+	if !slices.Equal(keysOf(models), []string{"qwen3.5-9b"}) || value(top, "small_model") != "homelab/qwen3.5-9b" {
+		t.Errorf("models %v small %q", keysOf(models), value(top, "small_model"))
+	}
+}
+
 func permission(t *testing.T) []entry {
 	t.Helper()
 	return child(t, entries(t, render(t, personal)), "permission")
