@@ -326,7 +326,7 @@ func TestBashSectionOrderDoesNotDependOnTheCollectionOrder(t *testing.T) {
 	for _, configs := range [][]app.AgentConfig{{a, b}, {b, a}} {
 		keys := keysOf(bashRules(t, Options{DeniedBashCommands: []string{"d"}}, configs...))
 		last := slices.Index(keys, "d")
-		lastAsk := slices.IndexFunc(keys, func(k string) bool { return k == "x *" || k == "y *" })
+		lastAsk := lastIndex(keys, func(k string) bool { return k == "x *" || k == "y *" })
 		firstAllow := slices.IndexFunc(keys, func(k string) bool { return k == "a *" || k == "b *" })
 		if last != len(keys)-1 || lastAsk > firstAllow {
 			t.Errorf("keys %v", keys)
@@ -334,29 +334,34 @@ func TestBashSectionOrderDoesNotDependOnTheCollectionOrder(t *testing.T) {
 	}
 }
 
+func lastIndex(keys []string, match func(string) bool) int {
+	for i := len(keys) - 1; i >= 0; i-- {
+		if match(keys[i]) {
+			return i
+		}
+	}
+	return -1
+}
+
 func TestBashAsksComeBeforeAllowsAndOnlyGuardAsksAndDeniesFollowTheAllows(t *testing.T) {
 	bash := bashRules(t, Options{DeniedBashCommands: []string{"aws:*"}},
-		app.AgentConfig{SafeBashCommands: []string{"git status:*"}, SandboxExcludedCommands: []string{"git push *"}},
+		app.AgentConfig{SafeBashCommands: []string{"git status:*", "git log:*"}, SandboxExcludedCommands: []string{"git push *", "git pull *"}},
 	)
 
 	keys := keysOf(bash)
-	lastAllow := slices.IndexFunc(keys, func(k string) bool { return value(bash, k) == "allow" })
-	firstAfterAllows := lastAllow + 1
-	if got := keys[firstAfterAllows : firstAfterAllows+len(guardAsks)]; !slices.Equal(got, guardAsks) {
+	firstAllow := slices.IndexFunc(keys, func(k string) bool { return value(bash, k) == "allow" })
+	lastAllow := lastIndex(keys, func(k string) bool { return value(bash, k) == "allow" })
+	lastAsk := lastIndex(keys[:firstAllow], func(k string) bool { return value(bash, k) == "ask" })
+	if lastAsk != firstAllow-1 || slices.Index(keys, "git pull *") > firstAllow || slices.Index(keys, "git push *") > firstAllow {
+		t.Errorf("asks must precede allows: %v", keys)
+	}
+	if got := keys[lastAllow+1 : lastAllow+1+len(guardAsks)]; !slices.Equal(got, guardAsks) {
 		t.Errorf("guards %v", got)
 	}
-	for _, e := range bash[firstAfterAllows+len(guardAsks):] {
+	for _, e := range bash[lastAllow+1+len(guardAsks):] {
 		if value(bash, e.key) != "deny" {
 			t.Errorf("%q after the guards is not a deny", e.key)
 		}
-	}
-	for _, e := range bash[1:lastAllow] {
-		if value(bash, e.key) == "deny" {
-			t.Errorf("%q before the allows is a deny", e.key)
-		}
-	}
-	if slices.Index(keys, "git push *") > lastAllow {
-		t.Errorf("asks must precede allows: %v", keys)
 	}
 }
 
