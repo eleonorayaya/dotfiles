@@ -762,3 +762,15 @@ func TestAgentConfigExcludesUtenaFromTheSandboxAndAllowsOnlyItsSafeCommands(t *t
 		}
 	}
 }
+
+func TestAgentConfigRegistersTheUtenaPluginFromNext(t *testing.T) {
+	cfg := New(Options{}).AgentConfig()
+
+	want := map[string]app.Marketplace{"utena": {Repo: "eleonorayaya/utena", Ref: "next"}}
+	if !reflect.DeepEqual(cfg.Marketplaces, want) {
+		t.Errorf("Marketplaces = %v, want %v", cfg.Marketplaces, want)
+	}
+	if !slices.Equal(cfg.Plugins, []string{"utena@utena"}) {
+		t.Errorf("Plugins = %v", cfg.Plugins)
+	}
+}
