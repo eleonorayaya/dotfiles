@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -232,7 +233,7 @@ func TestGeneratePlists(t *testing.T) {
 	if len(result.FileMap) != 2 {
 		t.Fatalf("FileMap = %v, want the server and dolt plists", result.FileMap)
 	}
-	path := "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+	path := agentPath
 	cases := map[string][]string{
 		serverLabel: {
 			"<string>" + serverLabel + "</string>",
@@ -336,10 +337,8 @@ func TestSyncClientConfig(t *testing.T) {
 			if err := json.Unmarshal([]byte(readFile(t, liveConfig(home))), &got); err != nil {
 				t.Fatal(err)
 			}
-			gotJSON, _ := json.Marshal(got)
-			wantJSON, _ := json.Marshal(tc.want)
-			if string(gotJSON) != string(wantJSON) {
-				t.Errorf("config = %s, want %s", gotJSON, wantJSON)
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("config = %v, want %v", got, tc.want)
 			}
 		})
 	}
@@ -453,35 +452,30 @@ func TestSyncPersonalWritesOnlyTheClientConfig(t *testing.T) {
 }
 
 type fakeLaunchctl struct {
-	log, state, failBootstrap string
+	dir string
 }
 
 func newFakeLaunchctl(t *testing.T, loaded bool) *fakeLaunchctl {
 	t.Helper()
 	dir := t.TempDir()
-	f := &fakeLaunchctl{
-		log:           filepath.Join(dir, "calls"),
-		state:         filepath.Join(dir, "state"),
-		failBootstrap: filepath.Join(dir, "fail-bootstrap"),
-	}
-	initial := "0"
+	f := &fakeLaunchctl{dir: dir}
+	writeFile(t, f.path("calls"), "")
 	if loaded {
-		initial = "1"
+		for _, label := range []string{serverLabel, doltLabel} {
+			writeFile(t, f.path("loaded."+label), "")
+		}
 	}
-	writeFile(t, f.state, initial)
-	writeFile(t, f.log, "")
 	script := "#!/bin/sh\n" +
-		"echo \"$@\" >> '" + f.log + "'\n" +
+		"d='" + dir + "'\n" +
+		"[ \"$1\" = print ] || echo \"$@\" >> \"$d/calls\"\n" +
 		"case \"$1\" in\n" +
 		"bootstrap) l=${3##*/}; l=${l%.plist} ;;\n" +
 		"*) l=${2##*/} ;;\n" +
 		"esac\n" +
-		"s='" + f.state + "'\n" +
-		"[ -e \"$s.$l\" ] && s=\"$s.$l\"\n" +
 		"case \"$1\" in\n" +
-		"print) read v < \"$s\"; [ \"$v\" = 1 ] || exit 1 ;;\n" +
-		"bootstrap) [ -e '" + f.failBootstrap + "' ] && exit 1; echo 1 > \"$s.$l\" ;;\n" +
-		"bootout) echo 0 > \"$s.$l\" ;;\n" +
+		"print) [ -e \"$d/loaded.$l\" ] || exit 1 ;;\n" +
+		"bootstrap) [ -e \"$d/fail.$l\" ] && exit 1; : > \"$d/loaded.$l\" ;;\n" +
+		"bootout) rm -f \"$d/loaded.$l\" ;;\n" +
 		"esac\n"
 	bin := filepath.Join(dir, "bin")
 	if err := os.MkdirAll(bin, 0o755); err != nil {
@@ -497,35 +491,39 @@ func newFakeLaunchctl(t *testing.T, loaded bool) *fakeLaunchctl {
 	return f
 }
 
+func (f *fakeLaunchctl) path(name string) string {
+	return filepath.Join(f.dir, name)
+}
+
 func (f *fakeLaunchctl) calls(t *testing.T) []string {
 	t.Helper()
 	var out []string
-	for _, line := range strings.Split(readFile(t, f.log), "\n") {
-		if line != "" && !strings.HasPrefix(line, "print ") {
+	for _, line := range strings.Split(readFile(t, f.path("calls")), "\n") {
+		if line != "" {
 			out = append(out, line)
 		}
 	}
 	return out
 }
 
-func (f *fakeLaunchctl) setBootstrapFailing(t *testing.T, failing bool) {
+func (f *fakeLaunchctl) names(t *testing.T) []string {
 	t.Helper()
-	if failing {
-		writeFile(t, f.failBootstrap, "")
-		return
+	var out []string
+	for _, c := range f.calls(t) {
+		out = append(out, strings.Fields(c)[0])
 	}
-	if err := os.Remove(f.failBootstrap); err != nil && !os.IsNotExist(err) {
-		t.Fatal(err)
-	}
+	return out
 }
 
-func callNames(f *fakeLaunchctl, t *testing.T) []string {
+func (f *fakeLaunchctl) setBootstrapFailing(t *testing.T, label string, failing bool) {
 	t.Helper()
-	var got []string
-	for _, c := range f.calls(t) {
-		got = append(got, strings.Fields(c)[0])
+	if failing {
+		writeFile(t, f.path("fail."+label), "")
+		return
 	}
-	return got
+	if err := os.Remove(f.path("fail." + label)); err != nil && !os.IsNotExist(err) {
+		t.Fatal(err)
+	}
 }
 
 func TestStartAgent(t *testing.T) {
@@ -562,7 +560,7 @@ func TestStartAgent(t *testing.T) {
 					t.Fatalf("startAgent: %v", err)
 				}
 
-				if got := callNames(fake, t); strings.Join(got, " ") != strings.Join(tc.want, " ") {
+				if got := fake.names(t); strings.Join(got, " ") != strings.Join(tc.want, " ") {
 					t.Errorf("launchctl calls = %v, want %v", got, tc.want)
 				}
 				gotCopy := ""
@@ -612,7 +610,7 @@ func TestStartAgentFailedReloadHealsOnTheNextRun(t *testing.T) {
 			fake := newFakeLaunchctl(t, true)
 			writeFile(t, plistPath(home, label), "v2")
 			writeFile(t, markerFile(home, label), "v1")
-			fake.setBootstrapFailing(t, true)
+			fake.setBootstrapFailing(t, label, true)
 
 			if err := startAgent(label, true); err == nil {
 				t.Fatal("startAgent succeeded with a failing bootstrap")
@@ -621,11 +619,11 @@ func TestStartAgentFailedReloadHealsOnTheNextRun(t *testing.T) {
 				t.Errorf("loaded copy = %q after the failure, want v1", got)
 			}
 
-			fake.setBootstrapFailing(t, false)
+			fake.setBootstrapFailing(t, label, false)
 			if err := startAgent(label, true); err != nil {
 				t.Fatalf("second startAgent: %v", err)
 			}
-			if got := callNames(fake, t); strings.Join(got, " ") != "bootout bootstrap bootstrap" {
+			if got := fake.names(t); strings.Join(got, " ") != "bootout bootstrap bootstrap" {
 				t.Errorf("calls = %v, want bootout, bootstrap (failed), bootstrap", got)
 			}
 			if got := readFile(t, markerFile(home, label)); got != "v2" {
@@ -720,16 +718,22 @@ func TestStartAgents(t *testing.T) {
 		home := t.TempDir()
 		t.Setenv("HOME", home)
 		fake := newFakeLaunchctl(t, false)
-		fake.setBootstrapFailing(t, true)
+		fake.setBootstrapFailing(t, doltLabel, true)
 		writeFile(t, plistPath(home, doltLabel), "d1")
 		writeFile(t, plistPath(home, serverLabel), "s1")
 
 		if err := New(opts).startAgents(); err == nil {
-			t.Fatal("startAgents succeeded with failing bootstraps")
+			t.Fatal("startAgents succeeded with a failing dolt bootstrap")
 		}
 
 		if got := fake.calls(t); len(got) != 2 {
 			t.Errorf("calls = %v, want a bootstrap attempt for each agent", got)
+		}
+		if got := readFile(t, markerFile(home, serverLabel)); got != "s1" {
+			t.Errorf("server marker = %q, want s1: the server should have loaded", got)
+		}
+		if _, err := os.Stat(markerFile(home, doltLabel)); !os.IsNotExist(err) {
+			t.Errorf("dolt marker written after a failed bootstrap: %v", err)
 		}
 	})
 }

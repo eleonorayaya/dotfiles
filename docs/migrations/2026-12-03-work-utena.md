@@ -14,7 +14,7 @@ launchctl list | grep -i utena
 ls ~/Library/LaunchAgents | grep -i utena
 ```
 
-8484 and 31411 must print nothing (31411 is Dolt's port; never use 3308, which is bd's own default), and `~/utena/dolt` must not be in use by another Dolt. 3333 and `pgrep` show the old utena daemon: quit it. Remove an old agent with `launchctl bootout gui/$(id -u)/LABEL` and delete its plist. Check that no cloud sync or backup tool copies `~/utena`: a synced SQLite `-wal` file can corrupt the database.
+8484 and 31411 must print nothing (31411 is Dolt's port; never use 3308, which is bd's own default), and `~/utena/dolt` must not be in use by another Dolt (an `lsof` error there on a first run only means the directory does not exist yet). 3333 and `pgrep` show the old utena daemon: quit it. Remove an old agent with `launchctl bootout gui/$(id -u)/LABEL` and delete its plist. Check that no cloud sync or backup tool copies `~/utena`: a synced SQLite `-wal` file can corrupt the database.
 
 ## 2. Work: Sync
 
