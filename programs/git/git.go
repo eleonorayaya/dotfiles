@@ -100,19 +100,32 @@ func ghExtensionInstalled(repo string) bool {
 
 func (a *App) AgentConfig() app.AgentConfig {
 	return app.AgentConfig{
-		AllowedBashCommands: []string{
+		SafeBashCommands: []string{
+			"git diff",
+			"git diff --stat",
+			"git diff --cached",
+			"git diff --cached --stat",
+			"git diff --name-only",
+			"git show:*",
+			"gh pr diff:*",
+			"gh pr status:*",
+			"gh issue view:*",
+			"gh issue list:*",
+			"gh repo view:*",
 			"git --version:*",
 			"git status:*",
-			"git diff:*",
 			"git log:*",
-			"git stash:*",
-			"git grep:*",
-			"git ls-remote:*",
 			"gh pr view:*",
 			"gh pr list:*",
 			"gh pr checks:*",
 			"gh run view:*",
 			"gh run list:*",
+		},
+		AllowedBashCommands: []string{
+			"git diff:*",
+			"git stash:*",
+			"git grep:*",
+			"git ls-remote:*",
 			"gh run watch:*",
 		},
 		SandboxExcludedCommands: []string{

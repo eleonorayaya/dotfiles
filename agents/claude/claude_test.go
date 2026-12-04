@@ -451,6 +451,23 @@ func TestCollectAllowedCommandsWrapsBashCommands(t *testing.T) {
 	}
 }
 
+func TestCollectAllowedCommandsAllowsSafeBashCommands(t *testing.T) {
+	a := New(testOptions())
+	ctx := app.AgentContext{
+		AgentConfigs: []app.AgentConfig{
+			{SafeBashCommands: []string{"git show:*", "task build"}},
+		},
+	}
+
+	cmds := a.collectAllowedCommands(ctx)
+
+	for _, want := range []string{"Bash(git show:*)", "Bash(task build)"} {
+		if !contains(cmds, want) {
+			t.Errorf("expected %q to be present", want)
+		}
+	}
+}
+
 func TestCollectAllowedCommandsPassesThroughToolPermissions(t *testing.T) {
 	a := New(testOptions())
 	ctx := app.AgentContext{

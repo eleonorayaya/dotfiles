@@ -251,8 +251,8 @@ func TestPermissionEditAllowsThenAsksForSensitivePaths(t *testing.T) {
 
 func TestBashRendersAllowsAsksAndDeniesInFixedOrder(t *testing.T) {
 	bash := bashRules(t,
-		Options{AllowedBashCommands: []string{"task build", "git show:*"}, DeniedBashCommands: []string{"aws", "aws:*"}},
-		app.AgentConfig{AllowedBashCommands: []string{"git status:*"}, SandboxExcludedCommands: []string{"git push *", "pup auth refresh"}},
+		Options{DeniedBashCommands: []string{"aws", "aws:*"}},
+		app.AgentConfig{SafeBashCommands: []string{"task build", "git show:*", "git status:*"}, SandboxExcludedCommands: []string{"git push *", "pup auth refresh"}},
 	)
 
 	want := []string{"*", "task build", "git show *", "git status *", "git push *", "pup auth refresh"}
@@ -266,20 +266,19 @@ func TestBashRendersAllowsAsksAndDeniesInFixedOrder(t *testing.T) {
 	}
 }
 
-func TestBashExcludeDropsASharedAllowButNotAnOwnOne(t *testing.T) {
-	bash := bashRules(t,
-		Options{AllowedBashCommands: []string{"task build"}, Exclude: []string{"task:*", "go build:*"}},
-		app.AgentConfig{AllowedBashCommands: []string{"task:*", "go build:*", "go test:*"}},
+func TestBashOnlySafeCommandsAreAllowed(t *testing.T) {
+	bash := bashRules(t, Options{},
+		app.AgentConfig{SafeBashCommands: []string{"task build", "git status:*"}, AllowedBashCommands: []string{"task:*", "go build:*"}},
 	)
 
-	if got := keysWith(bash, "allow"); !slices.Equal(got, []string{"task build", "go test *"}) {
+	if got := keysWith(bash, "allow"); !slices.Equal(got, []string{"task build", "git status *"}) {
 		t.Errorf("allows %v", got)
 	}
 }
 
 func TestBashAnAskAfterAnAllowWinsAndAnExactAllowStaysExact(t *testing.T) {
 	bash := bashRules(t, Options{DeniedBashCommands: []string{"git push:*"}},
-		app.AgentConfig{AllowedBashCommands: []string{"git ls-remote:*", "git push:*", "git diff"}, SandboxExcludedCommands: []string{"git ls-remote *", "git push *"}},
+		app.AgentConfig{SafeBashCommands: []string{"git ls-remote:*", "git push:*", "git diff"}, SandboxExcludedCommands: []string{"git ls-remote *", "git push *"}},
 	)
 
 	if got := keysWith(bash, "allow"); !slices.Equal(got, []string{"git diff"}) {
@@ -301,7 +300,7 @@ func TestBashAnAskAfterAnAllowWinsAndAnExactAllowStaysExact(t *testing.T) {
 }
 
 func TestBashAnInvalidAllowIsSkippedAndAnInvalidAskOrDenyFails(t *testing.T) {
-	bash := bashRules(t, Options{}, app.AgentConfig{AllowedBashCommands: []string{"echo $HOME:*", "ls:*"}})
+	bash := bashRules(t, Options{}, app.AgentConfig{SafeBashCommands: []string{"echo $HOME:*", "ls:*"}})
 	if got := keysWith(bash, "allow"); !slices.Equal(got, []string{"ls *"}) {
 		t.Errorf("allows %v", got)
 	}
@@ -315,8 +314,8 @@ func TestBashAnInvalidAllowIsSkippedAndAnInvalidAskOrDenyFails(t *testing.T) {
 }
 
 func TestBashSectionOrderDoesNotDependOnTheCollectionOrder(t *testing.T) {
-	a := app.AgentConfig{AllowedBashCommands: []string{"a:*"}, SandboxExcludedCommands: []string{"x *"}}
-	b := app.AgentConfig{AllowedBashCommands: []string{"b:*"}, SandboxExcludedCommands: []string{"y *"}}
+	a := app.AgentConfig{SafeBashCommands: []string{"a:*"}, SandboxExcludedCommands: []string{"x *"}}
+	b := app.AgentConfig{SafeBashCommands: []string{"b:*"}, SandboxExcludedCommands: []string{"y *"}}
 	for _, configs := range [][]app.AgentConfig{{a, b}, {b, a}} {
 		keys := keysOf(bashRules(t, Options{DeniedBashCommands: []string{"d"}}, configs...))
 		last := slices.Index(keys, "d")
@@ -330,7 +329,7 @@ func TestBashSectionOrderDoesNotDependOnTheCollectionOrder(t *testing.T) {
 
 func TestBashGuardAsksAreFollowedOnlyByDeniesAndNoAllowFollowsAnAsk(t *testing.T) {
 	bash := bashRules(t, Options{DeniedBashCommands: []string{"aws:*"}},
-		app.AgentConfig{AllowedBashCommands: []string{"git status:*"}, SandboxExcludedCommands: []string{"git push *"}},
+		app.AgentConfig{SafeBashCommands: []string{"git status:*"}, SandboxExcludedCommands: []string{"git push *"}},
 	)
 
 	seenAsk := false

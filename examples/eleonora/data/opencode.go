@@ -14,37 +14,5 @@ func PersonalOpenCodeOptions() opencode.Options {
 }
 
 func OpenCodeOptions() opencode.Options {
-	return opencode.Options{
-		AllowedBashCommands: []string{
-			"task build",
-			"task test",
-			"task lint",
-			"task fmt",
-			"git diff",
-			"git diff --stat",
-			"git diff --cached",
-			"git diff --cached --stat",
-			"git diff --name-only",
-			"git show:*",
-			"gh pr diff:*",
-			"gh pr status:*",
-			"gh issue view:*",
-			"gh issue list:*",
-			"gh repo view:*",
-		},
-		DeniedBashCommands: ClaudeOptions().DeniedBashCommands,
-		Exclude: []string{
-			"task:*",
-			"go build:*",
-			"go vet:*",
-			"go mod tidy:*",
-			"swift build:*",
-			"npm install",
-			"git stash:*",
-			"git grep:*",
-			"git ls-remote:*",
-			"git diff:*",
-			"gh run watch:*",
-		},
-	}
+	return opencode.Options{DeniedBashCommands: deniedBashCommands}
 }

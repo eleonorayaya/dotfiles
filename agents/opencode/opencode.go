@@ -24,15 +24,13 @@ var (
 )
 
 type Options struct {
-	Provider            string
-	BaseURL             string
-	APIKey              string
-	Large               string
-	Small               string
-	Context             int
-	AllowedBashCommands []string
-	DeniedBashCommands  []string
-	Exclude             []string
+	Provider           string
+	BaseURL            string
+	APIKey             string
+	Large              string
+	Small              string
+	Context            int
+	DeniedBashCommands []string
 }
 
 type App struct {
@@ -107,17 +105,13 @@ func (a *App) Sync(ctx *app.Context, agents app.AgentContext) error {
 }
 
 func (a *App) bashRules(agents app.AgentContext) (allow, ask, deny []string, err error) {
-	allowSources := [][]string{a.opts.AllowedBashCommands}
-	var askSources [][]string
+	var allowSources, askSources [][]string
 	for _, ac := range agents.AgentConfigs {
-		allowSources = append(allowSources, ac.AllowedBashCommands)
+		allowSources = append(allowSources, ac.SafeBashCommands)
 		askSources = append(askSources, ac.SandboxExcludedCommands)
 	}
 
 	for _, entry := range util.DedupeStrings(allowSources...) {
-		if slices.Contains(a.opts.Exclude, entry) {
-			continue
-		}
 		if !allowEntry.MatchString(entry) {
 			slog.Warn("skipping an allowed bash command opencode can't express", "entry", entry)
 			continue

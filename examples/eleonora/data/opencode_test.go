@@ -125,12 +125,6 @@ func TestOpenCodeEffectiveBashRulesOverTheRealApps(t *testing.T) {
 	}
 }
 
-func TestOpenCodeOptionsDenyWhatClaudeDenies(t *testing.T) {
-	if !slices.Equal(OpenCodeOptions().DeniedBashCommands, ClaudeOptions().DeniedBashCommands) {
-		t.Error("the deny lists differ")
-	}
-}
-
 func TestOpenCodeProviderIsPersonalOnlyAndHoldsOnlyPlaceholders(t *testing.T) {
 	if got := renderOpenCode(t, OpenCodeOptions()); strings.Contains(string(got), "provider") || strings.Contains(string(got), "\"model\"") {
 		t.Error("the non-personal options must not write a provider or a model")

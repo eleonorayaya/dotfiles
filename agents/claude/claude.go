@@ -187,7 +187,7 @@ func (a *App) collectAllowedCommands(agents app.AgentContext) []string {
 	bashSources := [][]string{a.opts.AllowedBashCommands}
 	toolSources := [][]string{baselineAllowedToolPermissions, a.opts.AllowedToolPermissions}
 	for _, ac := range agents.AgentConfigs {
-		bashSources = append(bashSources, ac.AllowedBashCommands)
+		bashSources = append(bashSources, ac.AllowedBashCommands, ac.SafeBashCommands)
 		toolSources = append(toolSources, ac.AllowedToolPermissions)
 	}
 	bashCmds := util.DedupeStrings(bashSources...)
