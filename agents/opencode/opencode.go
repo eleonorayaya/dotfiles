@@ -56,6 +56,14 @@ func (a *App) Install(ctx *app.Context) error {
 }
 
 func (a *App) Generate(ctx *app.Context, agents app.AgentContext) (*app.GenerateResult, error) {
+	if a.opts.Provider != "" {
+		for _, option := range []struct{ name, value string }{{"BaseURL", a.opts.BaseURL}, {"APIKey", a.opts.APIKey}} {
+			if !envPlaceholder.MatchString(option.value) {
+				return nil, fmt.Errorf("opencode option %s must be an {env:NAME} placeholder", option.name)
+			}
+		}
+	}
+
 	allow, ask, deny, err := a.bashRules(agents)
 	if err != nil {
 		return nil, err
@@ -74,14 +82,6 @@ func (a *App) Generate(ctx *app.Context, agents app.AgentContext) (*app.Generate
 		"Ask":      ask,
 		"Deny":     deny,
 	}
-	if a.opts.Provider != "" {
-		for name, value := range map[string]string{"BaseURL": a.opts.BaseURL, "APIKey": a.opts.APIKey} {
-			if !envPlaceholder.MatchString(value) {
-				return nil, fmt.Errorf("opencode option %s must be an {env:NAME} placeholder", name)
-			}
-		}
-	}
-
 	fileMap, err := app.GenerateAppFiles("opencode", contents, data, ctx.OutDir)
 	if err != nil {
 		return nil, fmt.Errorf("failed to generate app files: %w", err)
@@ -108,7 +108,7 @@ func (a *App) Sync(ctx *app.Context, agents app.AgentContext) error {
 
 func (a *App) bashRules(agents app.AgentContext) (allow, ask, deny []string, err error) {
 	allowSources := [][]string{a.opts.AllowedBashCommands}
-	askSources := [][]string{}
+	var askSources [][]string
 	for _, ac := range agents.AgentConfigs {
 		allowSources = append(allowSources, ac.AllowedBashCommands)
 		askSources = append(askSources, ac.SandboxExcludedCommands)
@@ -140,7 +140,7 @@ func (a *App) bashRules(agents app.AgentContext) (allow, ask, deny []string, err
 	allow = slices.DeleteFunc(util.DedupeStrings(allow), func(p string) bool {
 		return slices.Contains(ask, p) || slices.Contains(deny, p)
 	})
-	ask = slices.DeleteFunc(util.DedupeStrings(ask), func(p string) bool {
+	ask = slices.DeleteFunc(ask, func(p string) bool {
 		return slices.Contains(deny, p)
 	})
 	return allow, ask, util.DedupeStrings(deny), nil
