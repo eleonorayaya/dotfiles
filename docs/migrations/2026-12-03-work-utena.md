@@ -100,31 +100,24 @@ Both agents are loaded, `record.db` and `~/utena/dolt` exist, neither log shows 
 - Backup: `launchctl bootout gui/$(id -u)/sh.shizuku.utena-dolt` and `launchctl bootout gui/$(id -u)/sh.shizuku.utena-server`, copy `~/utena/dolt` and `~/utena/record.db*`, then `task run -- --profile work install`.
 - Rollback: drop `SQLite` from the work profile, boot out both labels (`sh.shizuku.utena-dolt`, `sh.shizuku.utena-server`) the same way, and remove both plists in `~/Library/LaunchAgents` and both `~/.config/shizuku/<label>.loaded.plist` files. `record.db` and `~/utena/dolt` stay until you delete them.
 
-## 9. Personal: Server URL
+## 9. Personal: Sync
 
-Add the homelab server's URL as a line in `~/.config/shizuku/secrets.env` (create the file with mode 0600 if it is missing). The URL is not a secret, but it is private, so it never goes in this repo:
+Add the homelab server's URL as a line in `~/.config/shizuku/secrets.env` (create the file with mode 0600 if it is missing). The URL is private, so it never goes in this repo:
 
 ```bash
 UTENA_SERVER_URL=https://<your-homelab-host>
 ```
 
-Open a new terminal, or run `set -a; . ~/.config/shizuku/secrets.env; set +a`, then check that the variable is set:
+Export it into the current shell, then sync:
 
 ```bash
-test -n "$UTENA_SERVER_URL" && echo set
-```
-
-On a machine that has never been synced the zsh environment file does not exist yet: sync once, add the line, open a new terminal, and sync again.
-
-## 10. Personal: Sync
-
-```bash
+set -a; . ~/.config/shizuku/secrets.env; set +a
 task run -- --profile personal sync
 ```
 
-This sets `client.server` to `$UTENA_SERVER_URL`; with the variable unset it writes nothing. No server, no Dolt and no agent.
+This sets `client.server` to `$UTENA_SERVER_URL`. No server, no Dolt and no agent.
 
-## 11. Personal: Token and host
+## 10. Personal: Token and host
 
 Copy the homelab server's token from your password manager, then pipe it from the clipboard so it is not echoed in the terminal or stored in the repo. This assumes the homelab server uses token auth.
 
@@ -133,10 +126,10 @@ pbpaste | utena config set token
 utena config set host NAME
 ```
 
-## 12. Personal: Check
+## 11. Personal: Check
 
 ```bash
 utena host ls
 ```
 
-It lists `NAME`. If it says `client.server is not set`, the variable was unset when sync ran: fix `secrets.env` and sync again. The by-hand utena server is no longer needed.
+It lists `NAME`. If it reports no server configured, `UTENA_SERVER_URL` was unset when sync ran: fix `secrets.env` and sync again. The by-hand utena server is no longer needed.
