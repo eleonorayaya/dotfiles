@@ -8,6 +8,7 @@ import (
 
 	shizuku "github.com/eleonorayaya/shizuku"
 	"github.com/eleonorayaya/shizuku/agents/claude"
+	"github.com/eleonorayaya/shizuku/agents/opencode"
 	"github.com/eleonorayaya/shizuku/examples/eleonora/data"
 	"github.com/eleonorayaya/shizuku/languages/golang"
 	"github.com/eleonorayaya/shizuku/languages/python"
@@ -36,7 +37,6 @@ import (
 	"github.com/eleonorayaya/shizuku/programs/lsd"
 	"github.com/eleonorayaya/shizuku/programs/mise"
 	"github.com/eleonorayaya/shizuku/programs/notion"
-	"github.com/eleonorayaya/shizuku/programs/opencode"
 	"github.com/eleonorayaya/shizuku/programs/protonpass"
 	"github.com/eleonorayaya/shizuku/programs/protonvpn"
 	"github.com/eleonorayaya/shizuku/programs/rex"
@@ -111,7 +111,6 @@ func main() {
 			),
 			shizuku.WithPrograms(
 				aerospace.New(),
-				opencode.New(opencode.Options{}),
 				desktoppr.New(),
 				dock.New(),
 				fastfetch.New(),
@@ -131,6 +130,7 @@ func main() {
 			),
 			shizuku.WithAgents(
 				claude.New(data.ClaudeOptions()),
+				opencode.New(data.OpenCodeOptions()),
 			),
 		),
 		shizuku.WithProfile("work",
@@ -159,19 +159,13 @@ func main() {
 				protonpass.New(),
 				protonvpn.New(),
 				vesktop.New(),
-				opencode.New(opencode.Options{
-					Provider:   "homelab",
-					BaseURLEnv: "HOMELAB_LLM_URL",
-					APIKeyEnv:  "HOMELAB_LLM_API_KEY",
-					Model:      "qwen3.5-9b",
-					Context:    131072,
-				}),
 				notion.New(notion.Options{DisableClaudeMCP: false}),
 				sketchybar.New(sketchybar.Options{Badges: []string{"Proton Mail", "Vesktop"}}),
 				utena.New(utena.Options{ServerURL: os.Getenv("UTENA_SERVER_URL")}),
 			),
 			shizuku.WithAgents(
 				claude.New(data.PersonalClaudeOptions()),
+				opencode.New(data.PersonalOpenCodeOptions()),
 			),
 		),
 	).Command()

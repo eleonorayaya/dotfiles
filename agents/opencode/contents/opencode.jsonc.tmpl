@@ -2,19 +2,21 @@
   "$schema": "https://opencode.ai/config.json",
   "autoupdate": false,
 {{- if .Provider }}
-  "model": "{{ .Provider }}/{{ .Model }}",
-  "small_model": "{{ .Provider }}/{{ .Model }}",
+  "model": "{{ .Provider }}/{{ .Large }}",
+  "small_model": "{{ .Provider }}/{{ .Small }}",
   "provider": {
     "{{ .Provider }}": {
       "npm": "@ai-sdk/openai-compatible",
       "options": {
-        "baseURL": "{env:{{ .BaseURLEnv }}}",
-        "apiKey": "{env:{{ .APIKeyEnv }}}"
+        "baseURL": "{{ .BaseURL }}",
+        "apiKey": "{{ .APIKey }}"
       },
       "models": {
-        "{{ .Model }}": {
-          "limit": { "context": {{ .Context }}, "output": 16384 }
+{{- range $i, $m := .Models }}{{ if $i }},{{ end }}
+        "{{ $m }}": {
+          "limit": { "context": {{ $.Context }}, "output": 16384 }
         }
+{{- end }}
       }
     }
   },
@@ -54,33 +56,24 @@
       "*.opencode/*": "ask"
     },
     "bash": {
-      "*": "ask",
-      "task build": "allow",
-      "task test": "allow",
-      "task lint": "allow",
-      "task fmt": "allow",
-      "git diff": "allow",
-      "git diff --stat": "allow",
-      "git diff --cached": "allow",
-      "git diff --cached --stat": "allow",
-      "git diff --name-only": "allow",
-      "git status *": "allow",
-      "git log *": "allow",
-      "git show *": "allow",
-      "gh pr view *": "allow",
-      "gh pr diff *": "allow",
-      "gh pr list *": "allow",
-      "gh pr status *": "allow",
-      "gh issue view *": "allow",
-      "gh issue list *": "allow",
-      "gh repo view *": "allow",
+      "*": "ask"
+{{- range .Allow }},
+      "{{ . }}": "allow"
+{{- end }}
+{{- range .Ask }},
+      "{{ . }}": "ask"
+{{- end }},
       "*>*": "ask",
       "*--output*": "ask",
       "*--no-index*": "ask",
       "*--ext-diff*": "ask",
       "*--textconv*": "ask",
       "*--web*": "ask",
+      "*--watch*": "ask",
       "* -w*": "ask"
+{{- range .Deny }},
+      "{{ . }}": "deny"
+{{- end }}
     }
   }
 }

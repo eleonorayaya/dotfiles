@@ -36,6 +36,10 @@ func (a *App) AgentConfig() app.AgentConfig {
 
 The builder collects every enabled app's `AgentConfig()` into a `SyncContext` before agents run. Agents that need this data implement `ContextualSyncer` / `ContextualGenerator` and receive the context as a parameter — see `agents/claude/claude.go` for an example. This keeps language- and tool-specific data out of agent code.
 
+### OpenCode
+
+`agents/opencode` renders the collected `AgentConfig` into `~/.config/opencode/opencode.jsonc`: `AllowedBashCommands` become allows (`PREFIX:*` becomes `PREFIX *`), `SandboxExcludedCommands` become asks after the allows, and `Options.DeniedBashCommands` are denies, last, because OpenCode applies rules in file order and the last match wins. OpenCode has no sandbox, so `Options.Exclude` lists shared allows it must not take (`data.OpenCodeOptions()`); `examples/eleonora/data/opencode_test.go` pins the resulting allow, ask and deny lists, so a new or renamed shared entry fails it until reviewed. The secret patterns for read and edit and the guard asks (redirects, `--output`, `--watch`, ...) are OpenCode-only and live in `contents/opencode.jsonc.tmpl`. The homelab provider holds `{env:...}` placeholders only, never values.
+
 ## Installing Packages
 
 Use `pkg.Install(pkg.Spec{...})` in an app's `Install()`. A spec lists every source; the first that applies wins (brew on macOS; apt, then GitHub release on Linux):
