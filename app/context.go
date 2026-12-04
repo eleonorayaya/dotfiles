@@ -9,6 +9,7 @@ import (
 type Marketplace struct {
 	Repo string
 	Path string
+	Ref  string
 }
 
 type Mod struct {
