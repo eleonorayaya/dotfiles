@@ -763,6 +763,46 @@ func TestAgentConfigExcludesUtenaFromTheSandboxAndAllowsOnlyItsSafeCommands(t *t
 	}
 }
 
+func TestAgentConfigAllowsTheServerHostFromTheServerURL(t *testing.T) {
+	cases := map[string]struct {
+		url  string
+		want []string
+	}{
+		"url with port and path": {"https://server.example:8443/", []string{"server.example"}},
+		"plain https":            {"https://server.example", []string{"server.example"}},
+		"http with a path":       {"http://server.example/api/v1", []string{"server.example"}},
+		"unset":                  {"", nil},
+		"scheme-less":            {"server.example:8443", nil},
+		"no host":                {"https://", nil},
+		"only a port":            {"https://:8443", nil},
+		"malformed":              {"https://server.example:port", nil},
+		"control characters":     {"https://server\n.example", nil},
+		"space in the host":      {"https://server .example", nil},
+		"ipv6 literal":           {"https://[::1]:8443/", nil},
+		"other scheme":           {"ftp://server.example", nil},
+		"wildcard":               {"https://*.example", nil},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			got := New(Options{ServerURL: tc.url}).AgentConfig().SandboxAllowedDomains
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("SandboxAllowedDomains = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestAgentConfigServerHostIsStableAcrossCalls(t *testing.T) {
+	a := New(Options{ServerURL: "https://server.example:8443/"})
+
+	first := a.AgentConfig().SandboxAllowedDomains
+	second := a.AgentConfig().SandboxAllowedDomains
+
+	if !slices.Equal(first, second) || len(second) != 1 {
+		t.Errorf("domains changed between calls: %v then %v", first, second)
+	}
+}
+
 func TestAgentConfigRegistersTheUtenaPluginFromNext(t *testing.T) {
 	cfg := New(Options{}).AgentConfig()
 

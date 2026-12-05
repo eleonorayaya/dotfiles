@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -68,6 +70,7 @@ func (a *App) AgentConfig() app.AgentConfig {
 		},
 		Plugins:                 []string{"utena@utena"},
 		SandboxExcludedCommands: []string{"utena *"},
+		SandboxAllowedDomains:   serverDomains(a.options.ServerURL),
 		SafeBashCommands: []string{
 			"utena agent ls:*",
 			"utena agent wait:*",
@@ -87,6 +90,20 @@ func (a *App) AgentConfig() app.AgentConfig {
 			"utena work release:*",
 		},
 	}
+}
+
+var hostPattern = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$`)
+
+func serverDomains(serverURL string) []string {
+	u, err := url.Parse(serverURL)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") {
+		return nil
+	}
+	host := u.Hostname()
+	if !hostPattern.MatchString(host) {
+		return nil
+	}
+	return []string{host}
 }
 
 func (a *App) Install(ctx *app.Context) error {
