@@ -116,6 +116,50 @@ func TestCollectSandboxDomainsAggregates(t *testing.T) {
 	}
 }
 
+func TestMergeSandboxKeepsAServerHostOnceAcrossSyncs(t *testing.T) {
+	a := New(testOptions())
+	ctx := app.AgentContext{
+		AgentConfigs: []app.AgentConfig{
+			{SandboxAllowedDomains: []string{"server.example"}},
+		},
+	}
+
+	sync := func(settings map[string]any) []string {
+		settings["sandbox"] = a.mergeSandbox(settings, ctx)
+		network := settings["sandbox"].(map[string]any)["network"].(map[string]any)
+		var out []string
+		for _, d := range network["allowedDomains"].([]any) {
+			out = append(out, d.(string))
+		}
+		return out
+	}
+
+	cases := map[string]map[string]any{
+		"host already listed": {"sandbox": map[string]any{"network": map[string]any{
+			"allowedDomains": []any{"other.example", "server.example"},
+		}}},
+		"host not yet listed": {"sandbox": map[string]any{"network": map[string]any{
+			"allowedDomains": []any{"other.example"},
+		}}},
+	}
+	for name, settings := range cases {
+		t.Run(name, func(t *testing.T) {
+			first := slices.Clone(sync(settings))
+			second := sync(settings)
+
+			if !slices.Equal(first, second) {
+				t.Errorf("second merge changed the list: %v then %v", first, second)
+			}
+			if !slices.Contains(second, "other.example") {
+				t.Errorf("an existing entry was dropped: %v", second)
+			}
+			if got := len(second) - len(slices.DeleteFunc(slices.Clone(second), func(d string) bool { return d == "server.example" })); got != 1 {
+				t.Errorf("server.example appears %d times in %v", got, second)
+			}
+		})
+	}
+}
+
 func TestCollectSandboxWriteAggregates(t *testing.T) {
 	opts := testOptions()
 	a := New(opts)

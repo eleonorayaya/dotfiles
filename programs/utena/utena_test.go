@@ -781,6 +781,15 @@ func TestAgentConfigAllowsTheServerHostFromTheServerURL(t *testing.T) {
 		"ipv6 literal":           {"https://[::1]:8443/", nil},
 		"other scheme":           {"ftp://server.example", nil},
 		"wildcard":               {"https://*.example", nil},
+		"work profile loopback":  {"http://127.0.0.1:8484", nil},
+		"localhost":              {"https://localhost", nil},
+		"localhost upper case":   {"https://LOCALHOST:8484", nil},
+		"ipv4 address":           {"https://203.0.113.5", nil},
+		"short ipv4 form":        {"https://127.1", nil},
+		"numeric ipv4":           {"https://2130706433", nil},
+		"trailing dot":           {"https://server.example.", nil},
+		"underscore":             {"https://my_server.example", nil},
+		"non-ascii":              {"https://s\xc3\xa9rver.example", nil},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -789,17 +798,6 @@ func TestAgentConfigAllowsTheServerHostFromTheServerURL(t *testing.T) {
 				t.Errorf("SandboxAllowedDomains = %v, want %v", got, tc.want)
 			}
 		})
-	}
-}
-
-func TestAgentConfigServerHostIsStableAcrossCalls(t *testing.T) {
-	a := New(Options{ServerURL: "https://server.example:8443/"})
-
-	first := a.AgentConfig().SandboxAllowedDomains
-	second := a.AgentConfig().SandboxAllowedDomains
-
-	if !slices.Equal(first, second) || len(second) != 1 {
-		t.Errorf("domains changed between calls: %v then %v", first, second)
 	}
 }
 

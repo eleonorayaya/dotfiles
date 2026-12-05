@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"net"
 	"net/url"
 	"os"
 	"os/exec"
@@ -100,7 +101,10 @@ func serverDomains(serverURL string) []string {
 		return nil
 	}
 	host := u.Hostname()
-	if !hostPattern.MatchString(host) {
+	if !hostPattern.MatchString(host) || strings.EqualFold(host, "localhost") || net.ParseIP(host) != nil {
+		return nil
+	}
+	if last := host[strings.LastIndex(host, ".")+1:]; strings.Trim(last, "0123456789") == "" {
 		return nil
 	}
 	return []string{host}
