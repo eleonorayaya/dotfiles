@@ -763,6 +763,44 @@ func TestAgentConfigExcludesUtenaFromTheSandboxAndAllowsOnlyItsSafeCommands(t *t
 	}
 }
 
+func TestAgentConfigAllowsTheServerHostFromTheServerURL(t *testing.T) {
+	cases := map[string]struct {
+		url  string
+		want []string
+	}{
+		"url with port and path": {"https://server.example:8443/", []string{"server.example"}},
+		"plain https":            {"https://server.example", []string{"server.example"}},
+		"http with a path":       {"http://server.example/api/v1", []string{"server.example"}},
+		"unset":                  {"", nil},
+		"scheme-less":            {"server.example:8443", nil},
+		"no host":                {"https://", nil},
+		"only a port":            {"https://:8443", nil},
+		"malformed":              {"https://server.example:port", nil},
+		"control characters":     {"https://server\n.example", nil},
+		"space in the host":      {"https://server .example", nil},
+		"ipv6 literal":           {"https://[::1]:8443/", nil},
+		"other scheme":           {"ftp://server.example", nil},
+		"wildcard":               {"https://*.example", nil},
+		"work profile loopback":  {"http://127.0.0.1:8484", nil},
+		"localhost":              {"https://localhost", nil},
+		"localhost upper case":   {"https://LOCALHOST:8484", nil},
+		"ipv4 address":           {"https://203.0.113.5", nil},
+		"short ipv4 form":        {"https://127.1", nil},
+		"numeric ipv4":           {"https://2130706433", nil},
+		"trailing dot":           {"https://server.example.", nil},
+		"underscore":             {"https://my_server.example", nil},
+		"non-ascii":              {"https://s\xc3\xa9rver.example", nil},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			got := New(Options{ServerURL: tc.url}).AgentConfig().SandboxAllowedDomains
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("SandboxAllowedDomains = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestAgentConfigRegistersTheUtenaPluginFromNext(t *testing.T) {
 	cfg := New(Options{}).AgentConfig()
 
