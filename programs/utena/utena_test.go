@@ -231,8 +231,8 @@ func TestGeneratePlists(t *testing.T) {
 	if result.DestDir != "~/Library/LaunchAgents/" {
 		t.Errorf("DestDir = %q", result.DestDir)
 	}
-	if len(result.FileMap) != 2 {
-		t.Fatalf("FileMap = %v, want the server and dolt plists", result.FileMap)
+	if len(result.FileMap) != 3 {
+		t.Fatalf("FileMap = %v, want the server, bd and dolt plists", result.FileMap)
 	}
 	path := agentPath
 	cases := map[string][]string{
@@ -243,6 +243,13 @@ func TestGeneratePlists(t *testing.T) {
 			"<string>--sqlite</string>",
 			"<string>" + filepath.Join(home, "utena", "record.db") + "</string>",
 			"<string>" + filepath.Join(home, "Library", "Logs", "utena-server.log") + "</string>",
+			"<key>UTENA_WORK_SERVE_ADDR</key>\n\t\t<string>127.0.0.1:31412</string>",
+		},
+		bdLabel: {
+			"<string>" + bdLabel + "</string>",
+			"<string>" + filepath.Join(home, "go", "bin", "utena") + "</string>\n\t\t<string>server</string>\n\t\t<string>bd</string>\n\t</array>",
+			"<key>UTENA_WORK_SERVE_ADDR</key>\n\t\t<string>127.0.0.1:31412</string>",
+			"<string>" + filepath.Join(home, "Library", "Logs", "utena-bd.log") + "</string>",
 		},
 		doltLabel: {
 			"<string>" + doltLabel + "</string>",
@@ -421,6 +428,9 @@ func TestSyncWritesFilesAndNeverCallsLaunchctl(t *testing.T) {
 	if !strings.Contains(readFile(t, plistPath(home, doltLabel)), "sql-server") {
 		t.Error("dolt plist not written")
 	}
+	if !strings.Contains(readFile(t, plistPath(home, bdLabel)), "<string>bd</string>") {
+		t.Error("bd plist not written")
+	}
 	if !strings.Contains(readFile(t, liveConfig(home)), "http://127.0.0.1:8484") {
 		t.Error("client config not written")
 	}
@@ -442,7 +452,7 @@ func TestSyncPersonalWritesOnlyTheClientConfig(t *testing.T) {
 		t.Fatalf("Sync: %v", err)
 	}
 
-	for _, label := range []string{serverLabel, doltLabel} {
+	for _, label := range []string{serverLabel, doltLabel, bdLabel} {
 		if _, err := os.Stat(plistPath(home, label)); !os.IsNotExist(err) {
 			t.Errorf("%s plist written without SQLite: %v", label, err)
 		}
@@ -462,7 +472,7 @@ func newFakeLaunchctl(t *testing.T, loaded bool) *fakeLaunchctl {
 	f := &fakeLaunchctl{dir: dir}
 	writeFile(t, f.path("calls"), "")
 	if loaded {
-		for _, label := range []string{serverLabel, doltLabel} {
+		for _, label := range []string{serverLabel, doltLabel, bdLabel} {
 			writeFile(t, f.path("loaded."+label), "")
 		}
 	}
@@ -660,11 +670,12 @@ func TestStartAgents(t *testing.T) {
 		}
 	})
 
-	t.Run("nothing loaded starts dolt then the server", func(t *testing.T) {
+	t.Run("nothing loaded starts dolt, bd, then the server", func(t *testing.T) {
 		home := t.TempDir()
 		t.Setenv("HOME", home)
 		fake := newFakeLaunchctl(t, false)
 		writeFile(t, plistPath(home, doltLabel), "d1")
+		writeFile(t, plistPath(home, bdLabel), "b1")
 		writeFile(t, plistPath(home, serverLabel), "s1")
 
 		if err := New(opts).startAgents(); err != nil {
@@ -672,11 +683,12 @@ func TestStartAgents(t *testing.T) {
 		}
 
 		got := fake.calls(t)
-		if len(got) != 2 || !strings.HasSuffix(got[0], " "+plistPath(home, doltLabel)) || !strings.HasSuffix(got[1], " "+plistPath(home, serverLabel)) {
-			t.Errorf("calls = %v, want bootstrap dolt then the server", got)
+		if len(got) != 3 || !strings.HasSuffix(got[0], " "+plistPath(home, doltLabel)) ||
+			!strings.HasSuffix(got[1], " "+plistPath(home, bdLabel)) || !strings.HasSuffix(got[2], " "+plistPath(home, serverLabel)) {
+			t.Errorf("calls = %v, want bootstrap dolt, bd, then the server", got)
 		}
-		if readFile(t, markerFile(home, doltLabel)) != "d1" || readFile(t, markerFile(home, serverLabel)) != "s1" {
-			t.Error("markers not written for both agents")
+		if readFile(t, markerFile(home, doltLabel)) != "d1" || readFile(t, markerFile(home, bdLabel)) != "b1" || readFile(t, markerFile(home, serverLabel)) != "s1" {
+			t.Error("markers not written for every agent")
 		}
 	})
 
@@ -684,15 +696,15 @@ func TestStartAgents(t *testing.T) {
 		upgrading bool
 		wantDolt  bool
 	}{
-		"install restarts only the server": {},
-		"upgrade restarts both":            {upgrading: true, wantDolt: true},
+		"install restarts bd and the server": {},
+		"upgrade restarts all three":         {upgrading: true, wantDolt: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			home := t.TempDir()
 			t.Setenv("HOME", home)
 			setUpgrading(t, tc.upgrading)
 			fake := newFakeLaunchctl(t, true)
-			for _, label := range []string{doltLabel, serverLabel} {
+			for _, label := range []string{doltLabel, bdLabel, serverLabel} {
 				writeFile(t, plistPath(home, label), "v1")
 				writeFile(t, markerFile(home, label), "v1")
 			}
@@ -702,12 +714,12 @@ func TestStartAgents(t *testing.T) {
 			}
 
 			got := fake.calls(t)
-			want := 1
+			want := 2
 			if tc.wantDolt {
-				want = 2
+				want = 3
 			}
-			if len(got) != want || !strings.HasSuffix(got[len(got)-1], "/"+serverLabel) {
-				t.Fatalf("calls = %v", got)
+			if len(got) != want || !strings.HasSuffix(got[len(got)-2], "/"+bdLabel) || !strings.HasSuffix(got[len(got)-1], "/"+serverLabel) {
+				t.Fatalf("calls = %v, want bd then the server last", got)
 			}
 			if tc.wantDolt && !strings.HasSuffix(got[0], "/"+doltLabel) {
 				t.Errorf("calls = %v, want dolt first", got)
@@ -721,13 +733,14 @@ func TestStartAgents(t *testing.T) {
 		fake := newFakeLaunchctl(t, false)
 		fake.setBootstrapFailing(t, doltLabel, true)
 		writeFile(t, plistPath(home, doltLabel), "d1")
+		writeFile(t, plistPath(home, bdLabel), "b1")
 		writeFile(t, plistPath(home, serverLabel), "s1")
 
 		if err := New(opts).startAgents(); err == nil {
 			t.Fatal("startAgents succeeded with a failing dolt bootstrap")
 		}
 
-		if got := fake.calls(t); len(got) != 2 {
+		if got := fake.calls(t); len(got) != 3 {
 			t.Errorf("calls = %v, want a bootstrap attempt for each agent", got)
 		}
 		if got := readFile(t, markerFile(home, serverLabel)); got != "s1" {
