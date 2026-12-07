@@ -37,11 +37,14 @@ const (
 const (
 	serverLabel = "sh.shizuku.utena-server"
 	doltLabel   = "sh.shizuku.utena-dolt"
+	bdLabel     = "sh.shizuku.utena-bd"
+	serveAddr   = "127.0.0.1:31412"
 	doltDir     = "~/utena/dolt"
 	agentPath   = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
 	binaryPath  = "~/go/bin/utena"
 	serverLog   = "~/Library/Logs/utena-server.log"
 	doltLog     = "~/Library/Logs/utena-dolt.log"
+	bdLog       = "~/Library/Logs/utena-bd.log"
 	plistDir    = "~/Library/LaunchAgents/"
 	configPath  = "~/Library/Application Support/utena/config.json"
 	markerDir   = "~/.config/shizuku"
@@ -153,6 +156,7 @@ func (a *App) startAgents() error {
 
 	return errors.Join(
 		startAgent(doltLabel, upgrading),
+		startAgent(bdLabel, true),
 		startAgent(serverLabel, true),
 	)
 }
@@ -247,6 +251,8 @@ func (a *App) Generate(ctx *app.Context) (*app.GenerateResult, error) {
 	data := map[string]any{
 		"ServerLabel": serverLabel,
 		"DoltLabel":   doltLabel,
+		"BDLabel":     bdLabel,
+		"ServeAddr":   serveAddr,
 		"Path":        agentPath,
 	}
 	for key, path := range map[string]string{
@@ -255,6 +261,7 @@ func (a *App) Generate(ctx *app.Context) (*app.GenerateResult, error) {
 		"Log":     serverLog,
 		"DoltDir": doltDir,
 		"DoltLog": doltLog,
+		"BDLog":   bdLog,
 	} {
 		normalized, err := util.NormalizeFilePath(path)
 		if err != nil {
