@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 
 	"github.com/eleonorayaya/shizuku/app"
 	"github.com/eleonorayaya/shizuku/styles"
@@ -38,6 +39,9 @@ type Options struct {
 	SkillOverrides            map[string]string
 	GlobalConfig              map[string]any
 	UserMcpServers            map[string]map[string]any
+	TrustedDirectories        []string
+	AutoCompactEnabled        *bool
+	AutoCompactPercent        int
 	ClaudeMD                  string
 	Remote                    bool
 }
@@ -115,7 +119,7 @@ func (a *App) Sync(ctx *app.Context, agents app.AgentContext) error {
 		return nil
 	}
 
-	if err := syncGlobalConfig(globalConfigPath, a.opts.GlobalConfig, a.collectUserMcpServers(agents)); err != nil {
+	if err := syncGlobalConfig(globalConfigPath, a.globalConfig(), a.collectUserMcpServers(agents), a.opts.TrustedDirectories...); err != nil {
 		return fmt.Errorf("failed to sync global config: %w", err)
 	}
 
@@ -172,6 +176,28 @@ func (a *App) collectPlugins(agents app.AgentContext) []string {
 		sources = append(sources, ac.Plugins)
 	}
 	return util.DedupeStrings(sources...)
+}
+
+func (a *App) env() map[string]string {
+	env := maps.Clone(a.opts.Env)
+	if a.opts.AutoCompactPercent > 0 {
+		if env == nil {
+			env = map[string]string{}
+		}
+		env["CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"] = strconv.Itoa(a.opts.AutoCompactPercent)
+	}
+	return env
+}
+
+func (a *App) globalConfig() map[string]any {
+	cfg := maps.Clone(a.opts.GlobalConfig)
+	if a.opts.AutoCompactEnabled != nil {
+		if cfg == nil {
+			cfg = map[string]any{}
+		}
+		cfg["autoCompactEnabled"] = *a.opts.AutoCompactEnabled
+	}
+	return cfg
 }
 
 func (a *App) collectUserMcpServers(agents app.AgentContext) map[string]map[string]any {
@@ -408,12 +434,12 @@ func (a *App) mergeSettings(outDir string, theme styles.Theme, agents app.AgentC
 	permissions["deny"] = mergeStringsIntoAnySlice(denyRaw, a.collectDeniedCommands())
 	settings["permissions"] = permissions
 
-	if len(a.opts.Env) > 0 {
+	if opEnv := a.env(); len(opEnv) > 0 {
 		env, _ := settings["env"].(map[string]any)
 		if env == nil {
 			env = map[string]any{}
 		}
-		for k, v := range a.opts.Env {
+		for k, v := range opEnv {
 			env[k] = v
 		}
 		settings["env"] = env
