@@ -13,8 +13,8 @@ const globalConfigPath = "~/.claude.json"
 
 var renameFile = os.Rename
 
-func syncGlobalConfig(path string, values map[string]any, addServers map[string]map[string]any) error {
-	if len(values) == 0 && len(addServers) == 0 {
+func syncGlobalConfig(path string, values map[string]any, addServers map[string]map[string]any, trustedDirs ...string) error {
+	if len(values) == 0 && len(addServers) == 0 && len(trustedDirs) == 0 {
 		return nil
 	}
 
@@ -47,11 +47,51 @@ func syncGlobalConfig(path string, values map[string]any, addServers map[string]
 		}
 	}
 
+	trusted, err := trustDirectories(cfg, trustedDirs)
+	if err != nil {
+		return err
+	}
+	changed = changed || trusted
+
 	if !changed {
 		return nil
 	}
 
 	return writeGlobalConfig(path, cfg)
+}
+
+func trustDirectories(cfg map[string]any, dirs []string) (bool, error) {
+	if len(dirs) == 0 {
+		return false, nil
+	}
+
+	projects, _ := cfg["projects"].(map[string]any)
+	if projects == nil {
+		projects = map[string]any{}
+	}
+
+	changed := false
+	for _, dir := range dirs {
+		path, err := util.NormalizeFilePath(dir)
+		if err != nil {
+			return false, fmt.Errorf("failed to normalize trusted directory %s: %w", dir, err)
+		}
+		project, _ := projects[path].(map[string]any)
+		if project == nil {
+			project = map[string]any{}
+		}
+		if project["hasTrustDialogAccepted"] == true {
+			continue
+		}
+		project["hasTrustDialogAccepted"] = true
+		projects[path] = project
+		changed = true
+	}
+
+	if changed {
+		cfg["projects"] = projects
+	}
+	return changed, nil
 }
 
 func normalizeJSON(v any) (any, error) {

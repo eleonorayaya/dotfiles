@@ -189,3 +189,46 @@ func TestSyncGlobalConfigAddsMcpServers(t *testing.T) {
 		t.Errorf("expected no write when server is unchanged, got %d", *renames)
 	}
 }
+
+func TestSyncGlobalConfigTrustsDirectoriesKeepingProjects(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "claude.json")
+	seed := `{"projects": {"/a": {"allowedTools": ["x"], "hasTrustDialogAccepted": false}, "/b": {"hasTrustDialogAccepted": true}}}`
+	if err := os.WriteFile(path, []byte(seed), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := syncGlobalConfig(path, nil, nil, "/a", "/c"); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := util.ReadJSONMap(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	projects := cfg["projects"].(map[string]any)
+	a := projects["/a"].(map[string]any)
+	if a["hasTrustDialogAccepted"] != true || a["allowedTools"] == nil {
+		t.Errorf("expected /a trusted with other keys kept, got %v", a)
+	}
+	if projects["/b"].(map[string]any)["hasTrustDialogAccepted"] != true {
+		t.Errorf("expected /b kept, got %v", projects["/b"])
+	}
+	if projects["/c"].(map[string]any)["hasTrustDialogAccepted"] != true {
+		t.Errorf("expected /c trusted, got %v", projects["/c"])
+	}
+}
+
+func TestSyncGlobalConfigSkipsWriteWhenDirectoriesAlreadyTrusted(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "claude.json")
+	if err := os.WriteFile(path, []byte(`{"projects": {"/a": {"hasTrustDialogAccepted": true}}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	count := countingRename(t)
+
+	if err := syncGlobalConfig(path, nil, nil, "/a"); err != nil {
+		t.Fatal(err)
+	}
+	if *count != 0 {
+		t.Errorf("expected no write, got %d", *count)
+	}
+}

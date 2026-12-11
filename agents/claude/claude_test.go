@@ -1267,3 +1267,30 @@ func TestMergeSettingsRewritesADeclaredMarketplaceSourceAndKeepsItsOtherKeys(t *
 		t.Error("expected an undeclared marketplace to be kept")
 	}
 }
+
+func TestAutoCompactOptionsFillEnvAndGlobalConfig(t *testing.T) {
+	enabled := false
+	a := New(Options{
+		Env:                map[string]string{"A": "1"},
+		GlobalConfig:       map[string]any{"b": true},
+		AutoCompactEnabled: &enabled,
+		AutoCompactPercent: 90,
+	})
+
+	env := a.env()
+	if env["CLAUDE_AUTOCOMPACT_PCT_OVERRIDE"] != "90" || env["A"] != "1" {
+		t.Errorf("unexpected env %v", env)
+	}
+	cfg := a.globalConfig()
+	if cfg["autoCompactEnabled"] != false || cfg["b"] != true {
+		t.Errorf("unexpected global config %v", cfg)
+	}
+}
+
+func TestAutoCompactOptionsUnsetAddNothing(t *testing.T) {
+	a := New(Options{})
+
+	if len(a.env()) != 0 || len(a.globalConfig()) != 0 {
+		t.Errorf("expected nothing, got %v %v", a.env(), a.globalConfig())
+	}
+}

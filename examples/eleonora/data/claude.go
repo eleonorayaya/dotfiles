@@ -23,6 +23,7 @@ func CoderClaudeOptions() claude.Options {
 	opts := ClaudeOptions()
 	opts.Remote = true
 	opts.GlobalConfig = nil
+	opts.TrustedDirectories = nil
 	opts.SandboxAllowedDomains = nil
 	opts.SandboxAllowWrite = nil
 	opts.AllowedBashCommands = slices.DeleteFunc(slices.Clone(opts.AllowedBashCommands), func(c string) bool {
@@ -32,6 +33,7 @@ func CoderClaudeOptions() claude.Options {
 }
 
 func ClaudeOptions() claude.Options {
+	autoCompactEnabled := false
 	return claude.Options{
 		ClaudeMD: claudeMD,
 		Marketplaces: map[string]app.Marketplace{
@@ -59,7 +61,10 @@ func ClaudeOptions() claude.Options {
 			"leftArrowOpensAgents":  false,
 			"prStatusFooterEnabled": false,
 		},
-		RemoveStatusLine: true,
+		AutoCompactEnabled: &autoCompactEnabled,
+		AutoCompactPercent: 90,
+		TrustedDirectories: []string{"~/utena/workspaces"},
+		RemoveStatusLine:   true,
 		SandboxAllowedDomains: []string{
 			"api.anthropic.com",
 			"code.claude.com",
