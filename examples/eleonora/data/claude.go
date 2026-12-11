@@ -33,6 +33,7 @@ func CoderClaudeOptions() claude.Options {
 }
 
 func ClaudeOptions() claude.Options {
+	autoCompactEnabled := false
 	return claude.Options{
 		ClaudeMD: claudeMD,
 		Marketplaces: map[string]app.Marketplace{
@@ -51,17 +52,17 @@ func ClaudeOptions() claude.Options {
 			}),
 		},
 		Env: map[string]string{
-			"CLAUDE_AUTOCOMPACT_PCT_OVERRIDE":       "90",
 			"CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING": "1",
 			"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS":  "1",
 			"CLAUDE_CODE_EXPERIMENTAL_CODE_MODE":    "1",
 			"JEST_WATCHMAN":                         "false",
 		},
 		GlobalConfig: map[string]any{
-			"autoCompactEnabled":    false,
 			"leftArrowOpensAgents":  false,
 			"prStatusFooterEnabled": false,
 		},
+		AutoCompactEnabled: &autoCompactEnabled,
+		AutoCompactPercent: 90,
 		TrustedDirectories: []string{"~/utena/workspaces"},
 		RemoveStatusLine:   true,
 		SandboxAllowedDomains: []string{
