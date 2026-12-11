@@ -38,6 +38,7 @@ type Options struct {
 	SkillOverrides            map[string]string
 	GlobalConfig              map[string]any
 	UserMcpServers            map[string]map[string]any
+	TrustedDirectories        []string
 	ClaudeMD                  string
 	Remote                    bool
 }
@@ -115,7 +116,7 @@ func (a *App) Sync(ctx *app.Context, agents app.AgentContext) error {
 		return nil
 	}
 
-	if err := syncGlobalConfig(globalConfigPath, a.opts.GlobalConfig, a.collectUserMcpServers(agents)); err != nil {
+	if err := syncGlobalConfig(globalConfigPath, a.opts.GlobalConfig, a.collectUserMcpServers(agents), a.opts.TrustedDirectories...); err != nil {
 		return fmt.Errorf("failed to sync global config: %w", err)
 	}
 

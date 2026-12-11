@@ -23,6 +23,7 @@ func CoderClaudeOptions() claude.Options {
 	opts := ClaudeOptions()
 	opts.Remote = true
 	opts.GlobalConfig = nil
+	opts.TrustedDirectories = nil
 	opts.SandboxAllowedDomains = nil
 	opts.SandboxAllowWrite = nil
 	opts.AllowedBashCommands = slices.DeleteFunc(slices.Clone(opts.AllowedBashCommands), func(c string) bool {
@@ -61,7 +62,8 @@ func ClaudeOptions() claude.Options {
 			"leftArrowOpensAgents":  false,
 			"prStatusFooterEnabled": false,
 		},
-		RemoveStatusLine: true,
+		TrustedDirectories: []string{"~/utena/workspaces"},
+		RemoveStatusLine:   true,
 		SandboxAllowedDomains: []string{
 			"api.anthropic.com",
 			"code.claude.com",
