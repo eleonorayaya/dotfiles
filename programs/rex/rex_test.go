@@ -10,11 +10,11 @@ import (
 	"github.com/eleonorayaya/shizuku/styles/themes"
 )
 
-func generate(t *testing.T) *app.GenerateResult {
+func generate(t *testing.T, theme styles.Theme) *app.GenerateResult {
 	t.Helper()
 	ctx := &app.Context{
 		OutDir: t.TempDir(),
-		Styles: styles.New(styles.WithTheme(themes.Sylveon)),
+		Styles: styles.New(styles.WithTheme(theme)),
 	}
 
 	result, err := New().Generate(ctx)
@@ -34,8 +34,8 @@ func read(t *testing.T, path string) string {
 }
 
 func TestGenerateThemeUsesPalette(t *testing.T) {
-	result := generate(t)
-	theme := read(t, result.FileMap[themeFile])
+	result := generate(t, themes.Sylveon)
+	theme := read(t, result.FileMap["themes/sylveon"])
 
 	for _, want := range []string{
 		"palette = 0=" + themes.Sylveon.Colors.Palette.Black + "\n",
@@ -48,6 +48,33 @@ func TestGenerateThemeUsesPalette(t *testing.T) {
 	}
 	if strings.Contains(theme, "<no value>") {
 		t.Error("expected every theme color to be set")
+	}
+}
+
+func TestGenerateSettingsFollowThemeType(t *testing.T) {
+	for _, tc := range []struct {
+		theme styles.Theme
+		want  []string
+		deny  []string
+	}{
+		{themes.Sylveon, []string{`scheme"] = "light"`, `themes.light.palette"] = "sylveon"`}, []string{"dark"}},
+		{themes.Moonblast, []string{`scheme"] = "dark"`, `themes.dark.palette"] = "moonblast"`}, []string{"light", "heliotrope"}},
+	} {
+		result := generate(t, tc.theme)
+		if _, ok := result.FileMap["themes/"+tc.theme.Name]; !ok {
+			t.Errorf("%s: expected a theme file named after the theme", tc.theme.Name)
+		}
+		settings := read(t, result.FileMap[settingsFile])
+		for _, w := range tc.want {
+			if !strings.Contains(settings, w) {
+				t.Errorf("%s: expected settings to contain %q", tc.theme.Name, w)
+			}
+		}
+		for _, w := range tc.deny {
+			if strings.Contains(settings, w) {
+				t.Errorf("%s: expected settings not to contain %q", tc.theme.Name, w)
+			}
+		}
 	}
 }
 
