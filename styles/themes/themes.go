@@ -15,7 +15,7 @@ var All = []styles.Theme{
 	Fairyfloss,
 	NoctisLilac,
 	Opaline,
-	Poimandres,
+	Moonblast,
 	SequoiaMoonlightLight,
 	SoftEra,
 	HatsuneMikuLight,
