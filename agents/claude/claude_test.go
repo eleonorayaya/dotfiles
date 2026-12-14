@@ -1294,3 +1294,63 @@ func TestAutoCompactOptionsUnsetAddNothing(t *testing.T) {
 		t.Errorf("expected nothing, got %v %v", a.env(), a.globalConfig())
 	}
 }
+
+func TestMergeSettingsWritesAutoModeWithDefaults(t *testing.T) {
+	fakeHome := t.TempDir()
+	t.Setenv("HOME", fakeHome)
+	existing := map[string]any{
+		"autoMode": map[string]any{
+			"environment": []any{"keep me"},
+			"hard_deny":   []any{"untouched"},
+		},
+	}
+	if err := util.WriteJSONMap(filepath.Join(fakeHome, ".claude", "settings.json"), existing); err != nil {
+		t.Fatalf("seed settings: %v", err)
+	}
+
+	opts := testOptions()
+	opts.AutoMode = AutoModeOptions{
+		Environment: []string{"env rule"},
+		Allow:       []string{"allow rule"},
+		SoftDeny:    []string{"deny rule"},
+	}
+	run := func() map[string]any {
+		path, err := New(opts).mergeSettings(t.TempDir(), styles.Theme{}, app.AgentContext{})
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		settings, err := util.ReadJSONMap(path)
+		if err != nil {
+			t.Fatalf("read output: %v", err)
+		}
+		autoMode, _ := settings["autoMode"].(map[string]any)
+		return autoMode
+	}
+	autoMode := run()
+	want := map[string][]any{
+		"environment": {"$defaults", "keep me", "env rule"},
+		"allow":       {"$defaults", "allow rule"},
+		"soft_deny":   {"$defaults", "deny rule"},
+		"hard_deny":   {"untouched"},
+	}
+	for key, w := range want {
+		if got, _ := autoMode[key].([]any); !reflect.DeepEqual(got, w) {
+			t.Errorf("autoMode[%q] = %v, want %v", key, got, w)
+		}
+	}
+	if again := run(); !reflect.DeepEqual(again, autoMode) {
+		t.Errorf("second merge changed autoMode: %v vs %v", again, autoMode)
+	}
+}
+
+func TestMergeSettingsOmitsAutoModeWhenUnset(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	path, err := New(testOptions()).mergeSettings(t.TempDir(), styles.Theme{}, app.AgentContext{})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	settings, _ := util.ReadJSONMap(path)
+	if _, ok := settings["autoMode"]; ok {
+		t.Error("expected no autoMode block")
+	}
+}
