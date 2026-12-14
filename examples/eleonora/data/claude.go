@@ -65,6 +65,7 @@ func ClaudeOptions() claude.Options {
 		AutoCompactPercent: 90,
 		TrustedDirectories: []string{"~/utena/workspaces"},
 		RemoveStatusLine:   true,
+		AutoMode:           autoModeRules,
 		SandboxAllowedDomains: []string{
 			"api.anthropic.com",
 			"code.claude.com",
