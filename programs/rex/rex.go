@@ -15,9 +15,12 @@ import (
 //go:embed all:contents
 var contents embed.FS
 
+//go:embed theme.tmpl
+var themeTemplate embed.FS
+
 const (
 	destDir      = "~/.config/rex/"
-	themeFile    = "themes/shizuku"
+	themeDir     = "themes/"
 	settingsFile = "settings.lua"
 )
 
@@ -32,8 +35,15 @@ func (a *App) Name() string {
 }
 
 func (a *App) Generate(ctx *app.Context) (*app.GenerateResult, error) {
+	theme := ctx.Styles.Theme
+	if theme.Type != "light" && theme.Type != "dark" {
+		return nil, fmt.Errorf("theme %q has type %q; rex needs light or dark", theme.Name, theme.Type)
+	}
+
 	data := map[string]any{
-		"Colors":     ctx.Styles.Theme.Colors,
+		"Name":       theme.Name,
+		"Type":       theme.Type,
+		"Colors":     theme.Colors,
 		"Background": ctx.Styles.TerminalBackground(),
 	}
 
@@ -42,10 +52,24 @@ func (a *App) Generate(ctx *app.Context) (*app.GenerateResult, error) {
 		return nil, fmt.Errorf("failed to generate app files: %w", err)
 	}
 
+	file := themeFile(theme.Name)
+	outFile := filepath.Join(ctx.OutDir, "rex", file)
+	if err := util.EnsureDirExists(filepath.Dir(outFile)); err != nil {
+		return nil, fmt.Errorf("failed to create rex theme dir: %w", err)
+	}
+	if err := util.GenerateTemplateFromFS(themeTemplate, "theme.tmpl", data, outFile); err != nil {
+		return nil, fmt.Errorf("failed to generate rex theme: %w", err)
+	}
+	fileMap[file] = outFile
+
 	return &app.GenerateResult{
 		FileMap: fileMap,
 		DestDir: destDir,
 	}, nil
+}
+
+func themeFile(name string) string {
+	return themeDir + name
 }
 
 func (a *App) Sync(ctx *app.Context) error {
@@ -76,7 +100,7 @@ func (a *App) Sync(ctx *app.Context) error {
 		return fmt.Errorf("failed to resolve rex config dir: %w", err)
 	}
 
-	configureApps(filepath.Join(dir, themeFile), filepath.Join(dir, settingsFile))
+	configureApps(filepath.Join(dir, themeFile(ctx.Styles.Theme.Name)), filepath.Join(dir, settingsFile))
 
 	return nil
 }

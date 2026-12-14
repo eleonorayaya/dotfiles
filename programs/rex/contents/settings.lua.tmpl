@@ -1,5 +1,5 @@
 local settings = {
-  ["interface.appearance.scheme"] = "light",
+  ["interface.appearance.scheme"] = "{{.Type}}",
   ["interface.appearance.style"] = "glass",
   ["interface.appearance.tint"] = true,
   ["interface.appearance.glass"] = false,
@@ -13,7 +13,7 @@ local settings = {
   ["interface.active_panes.inactive_window"] = true,
   ["interface.app_icon.show_app_icon"] = "dock_and_menu_bar",
   ["notifications.overview.position"] = "bottom_left",
-  ["themes.dark.palette"] = "heliotrope-haze",
+  ["themes.{{.Type}}.palette"] = "{{.Name}}",
   ["terminal.selection.copy_on_select"] = true,
   ["terminal.colors.palette"] = true,
 }
