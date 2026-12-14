@@ -2,8 +2,9 @@ package themes
 
 import "github.com/eleonorayaya/shizuku/styles"
 
-var Poimandres = styles.Theme{
-	Name: "poimandres",
+// Moonblast uses the Poimandres palette.
+var Moonblast = styles.Theme{
+	Name: "moonblast",
 	Type: "dark",
 	Colors: styles.ThemeColors{
 		Palette: styles.Palette{
