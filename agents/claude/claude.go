@@ -17,7 +17,15 @@ import (
 //go:embed all:contents
 var contents embed.FS
 
+type AutoModeOptions struct {
+	Environment []string
+	Allow       []string
+	SoftDeny    []string
+	HardDeny    []string
+}
+
 type Options struct {
+	AutoMode                  AutoModeOptions
 	Marketplaces              map[string]app.Marketplace
 	AlwaysOnPlugins           []string
 	DefaultOffPlugins         []string
@@ -459,6 +467,9 @@ func (a *App) mergeSettings(outDir string, theme styles.Theme, agents app.AgentC
 		}
 		settings["skillOverrides"] = overrides
 	}
+	if autoMode := mergeAutoMode(settings["autoMode"], a.opts.AutoMode); len(autoMode) > 0 {
+		settings["autoMode"] = autoMode
+	}
 	if a.opts.AdvisorModel != "" {
 		settings["advisorModel"] = a.opts.AdvisorModel
 	}
@@ -518,6 +529,33 @@ func (a *App) mergeSettings(outDir string, theme styles.Theme, agents app.AgentC
 	}
 
 	return outPath, nil
+}
+
+const autoModeDefaults = "$defaults"
+
+func mergeAutoMode(existing any, rules AutoModeOptions) map[string]any {
+	autoMode, _ := existing.(map[string]any)
+	if autoMode == nil {
+		autoMode = map[string]any{}
+	}
+	lists := map[string][]string{
+		"environment": rules.Environment,
+		"allow":       rules.Allow,
+		"soft_deny":   rules.SoftDeny,
+		"hard_deny":   rules.HardDeny,
+	}
+	for key, entries := range lists {
+		if len(entries) == 0 {
+			continue
+		}
+		current, _ := autoMode[key].([]any)
+		merged := mergeStringsIntoAnySlice(current, entries)
+		if !slices.Contains(merged, any(autoModeDefaults)) {
+			merged = append([]any{autoModeDefaults}, merged...)
+		}
+		autoMode[key] = merged
+	}
+	return autoMode
 }
 
 func (a *App) mergeSandbox(settings map[string]any, agents app.AgentContext) map[string]any {
