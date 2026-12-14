@@ -3,16 +3,21 @@ package utena
 import (
 	"encoding/json"
 	"encoding/xml"
+	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/eleonorayaya/shizuku/app"
 	"github.com/eleonorayaya/shizuku/pkg"
+	"github.com/eleonorayaya/shizuku/styles"
+	"github.com/eleonorayaya/shizuku/styles/themes"
 )
 
 const oldHookCommand = `utena hook post-checkout "$@" >/dev/null 2>&1 || :`
@@ -113,7 +118,7 @@ func TestRemoveOrphans(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"daemon.json", "theme.json", "config.json"} {
+	for _, name := range []string{"daemon.json", "config.json"} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte("{}"), 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -125,10 +130,8 @@ func TestRemoveOrphans(t *testing.T) {
 		}
 	}
 
-	for _, name := range []string{"daemon.json", "theme.json"} {
-		if _, err := os.Stat(filepath.Join(dir, name)); !os.IsNotExist(err) {
-			t.Errorf("%s: expected removed, got err %v", name, err)
-		}
+	if _, err := os.Stat(filepath.Join(dir, "daemon.json")); !os.IsNotExist(err) {
+		t.Errorf("daemon.json: expected removed, got err %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "config.json")); err != nil {
 		t.Errorf("config.json should be kept: %v", err)
@@ -823,5 +826,148 @@ func TestAgentConfigRegistersTheUtenaPluginFromNext(t *testing.T) {
 	}
 	if !slices.Equal(cfg.Plugins, []string{"utena@utena"}) {
 		t.Errorf("Plugins = %v", cfg.Plugins)
+	}
+}
+
+var themeRoles = []string{
+	"bg", "bg-raised", "text-strong", "text", "text-secondary", "text-muted", "text-faint",
+	"brand", "on-brand", "needs", "new", "mark",
+	"done", "progress", "working", "blocked", "sentback", "external",
+	"link", "code", "heading", "added", "removed", "modified", "error", "on-error", "cursor",
+}
+
+var themeLegacyKeys = []string{
+	"accent", "accent_alt", "text", "muted", "faint", "border", "selection", "bar", "on_accent",
+	"wait", "blocked", "working", "ok", "done", "error",
+}
+
+type themeFileContent struct {
+	Name   string            `json:"name"`
+	Base   string            `json:"base"`
+	Tokens map[string]string `json:"tokens"`
+}
+
+func generateTheme(t *testing.T, theme styles.Theme) themeFileContent {
+	t.Helper()
+	ctx := &app.Context{OutDir: t.TempDir(), Styles: styles.New(styles.WithTheme(theme))}
+	_, themePath, err := New(Options{}).generateFiles(ctx)
+	if err != nil {
+		t.Fatalf("generateFiles: %v", err)
+	}
+	var got themeFileContent
+	if err := json.Unmarshal([]byte(readFile(t, themePath)), &got); err != nil {
+		t.Fatalf("theme.json is not JSON: %v", err)
+	}
+	return got
+}
+
+func TestThemeJSON_EveryThemeFillsEveryToken(t *testing.T) {
+	for _, theme := range themes.All {
+		t.Run(theme.Name, func(t *testing.T) {
+			got := generateTheme(t, theme)
+			if got.Name != theme.Name || got.Base != theme.Type {
+				t.Errorf("name, base = %q, %q; want %q, %q", got.Name, got.Base, theme.Name, theme.Type)
+			}
+			for _, key := range append(append([]string{}, themeRoles...), themeLegacyKeys...) {
+				if v := got.Tokens[key]; !regexp.MustCompile(`^#[0-9a-fA-F]{6}$`).MatchString(v) {
+					t.Errorf("token %q = %q, want #rrggbb", key, v)
+				}
+			}
+		})
+	}
+}
+
+func TestThemeJSON_RolesMapToTheirFields(t *testing.T) {
+	c := themes.Sylveon.WithDefaults().Colors
+	got := generateTheme(t, themes.Sylveon).Tokens
+	want := map[string]string{
+		"bg": c.Surface, "bg-raised": c.SurfaceVariant, "text-strong": c.TextOnSurfaceEmphasis,
+		"text": c.TextOnSurface, "text-secondary": c.TextOnSurfaceVariant, "text-muted": c.TextOnSurfaceVariant,
+		"text-faint": c.TextOnSurfaceMuted, "brand": c.Primary, "on-brand": c.TextOnPrimary,
+		"needs": c.Primary, "new": c.Accent, "mark": c.Tertiary, "done": c.Success, "progress": c.Info,
+		"working": c.Success, "blocked": c.Error, "sentback": c.Warning, "external": c.Tertiary,
+		"link": c.Link, "code": c.InlineCode, "heading": c.Primary, "added": c.Added,
+		"removed": c.Removed, "modified": c.Modified, "error": c.Error, "on-error": c.TextOnError,
+		"cursor": c.Cursor,
+		"accent": c.Primary, "accent_alt": c.Tertiary, "muted": c.TextOnSurfaceVariant,
+		"faint": c.TextOnSurfaceMuted, "border": c.SurfaceBorder, "selection": c.Selection,
+		"bar": c.SurfaceVariant, "on_accent": c.TextOnPrimary, "wait": c.Primary, "ok": c.Success,
+	}
+	for key, value := range want {
+		if got[key] != value {
+			t.Errorf("token %q = %q, want %q", key, got[key], value)
+		}
+	}
+}
+
+func luminance(t *testing.T, hex string) float64 {
+	t.Helper()
+	var r, g, b int
+	if _, err := fmt.Sscanf(hex, "#%02x%02x%02x", &r, &g, &b); err != nil {
+		t.Fatalf("colour %q: %v", hex, err)
+	}
+	lin := func(v int) float64 {
+		c := float64(v) / 255
+		if c <= 0.03928 {
+			return c / 12.92
+		}
+		return math.Pow((c+0.055)/1.055, 2.4)
+	}
+	return 0.2126*lin(r) + 0.7152*lin(g) + 0.0722*lin(b)
+}
+
+func contrast(t *testing.T, a, b string) float64 {
+	t.Helper()
+	x, y := luminance(t, a), luminance(t, b)
+	if x < y {
+		x, y = y, x
+	}
+	return (x + 0.05) / (y + 0.05)
+}
+
+func TestSylveonMutedTextContrast(t *testing.T) {
+	c := themes.Sylveon.Colors
+	surfaces := map[string]string{
+		"Surface": c.Surface, "SurfaceVariant": c.SurfaceVariant, "SurfaceHighlight": c.SurfaceHighlight,
+	}
+	for name, surface := range surfaces {
+		for field, fg := range map[string]string{"TextOnSurfaceMuted": c.TextOnSurfaceMuted, "TextOnSurfaceVariant": c.TextOnSurfaceVariant} {
+			ratio := contrast(t, fg, surface)
+			t.Logf("%s on %s: %.2f:1", field, name, ratio)
+			if ratio < 4.5 {
+				t.Errorf("%s on %s = %.2f:1, want at least 4.5:1", field, name, ratio)
+			}
+		}
+	}
+}
+
+func TestSyncWritesTheTheme(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(home, "gitconfig"))
+	ctx := &app.Context{OutDir: t.TempDir(), Styles: styles.New(styles.WithTheme(themes.Sylveon))}
+
+	for range 2 {
+		if err := New(Options{}).Sync(ctx); err != nil {
+			t.Fatalf("Sync: %v", err)
+		}
+		ctx.OutDir = t.TempDir()
+	}
+
+	var got themeFileContent
+	raw := readFile(t, filepath.Join(home, ".config", "utena", "theme.json"))
+	if err := json.Unmarshal([]byte(raw), &got); err != nil {
+		t.Fatalf("theme.json: %v", err)
+	}
+	if got.Name != "sylveon" || got.Tokens["brand"] != themes.Sylveon.Colors.Primary {
+		t.Errorf("theme.json = %s", raw)
+	}
+}
+
+func TestPlistsAreNotSyncedWithTheTheme(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	result := generate(t, Options{SQLite: "~/utena/record.db"})
+	if _, ok := result.FileMap["theme.json"]; ok {
+		t.Errorf("theme.json is in the LaunchAgents file map: %v", result.FileMap)
 	}
 }

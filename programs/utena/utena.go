@@ -18,6 +18,7 @@ import (
 
 	"github.com/eleonorayaya/shizuku/app"
 	"github.com/eleonorayaya/shizuku/pkg"
+	"github.com/eleonorayaya/shizuku/styles"
 	"github.com/eleonorayaya/shizuku/util"
 )
 
@@ -48,6 +49,8 @@ const (
 	plistDir    = "~/Library/LaunchAgents/"
 	configPath  = "~/Library/Application Support/utena/config.json"
 	markerDir   = "~/.config/shizuku"
+	themeDir    = "~/.config/utena/"
+	themeFile   = "theme.json"
 )
 
 type Options struct {
@@ -243,38 +246,83 @@ func (a *App) Env() (*app.EnvSetup, error) {
 }
 
 func (a *App) Generate(ctx *app.Context) (*app.GenerateResult, error) {
-	result := &app.GenerateResult{FileMap: map[string]string{}, DestDir: plistDir}
-	if a.options.SQLite == "" {
-		return result, nil
-	}
+	result, _, err := a.generateFiles(ctx)
+	return result, err
+}
 
-	data := map[string]any{
-		"ServerLabel": serverLabel,
-		"DoltLabel":   doltLabel,
-		"BDLabel":     bdLabel,
-		"ServeAddr":   serveAddr,
-		"Path":        agentPath,
-	}
-	for key, path := range map[string]string{
-		"Binary":  binaryPath,
-		"SQLite":  a.options.SQLite,
-		"Log":     serverLog,
-		"DoltDir": doltDir,
-		"DoltLog": doltLog,
-		"BDLog":   bdLog,
-	} {
-		normalized, err := util.NormalizeFilePath(path)
-		if err != nil {
-			return nil, err
+func (a *App) generateFiles(ctx *app.Context) (*app.GenerateResult, string, error) {
+	result := &app.GenerateResult{FileMap: map[string]string{}, DestDir: plistDir}
+
+	data := themeData(ctx.Styles.Theme)
+	if a.options.SQLite != "" {
+		for k, v := range map[string]any{
+			"ServerLabel": serverLabel,
+			"DoltLabel":   doltLabel,
+			"BDLabel":     bdLabel,
+			"ServeAddr":   serveAddr,
+			"Path":        agentPath,
+		} {
+			data[k] = v
 		}
-		data[key] = normalized
+		for key, path := range map[string]string{
+			"Binary":  binaryPath,
+			"SQLite":  a.options.SQLite,
+			"Log":     serverLog,
+			"DoltDir": doltDir,
+			"DoltLog": doltLog,
+			"BDLog":   bdLog,
+		} {
+			normalized, err := util.NormalizeFilePath(path)
+			if err != nil {
+				return nil, "", err
+			}
+			data[key] = normalized
+		}
 	}
 	fileMap, err := app.GenerateAppFiles("utena", contents, data, ctx.OutDir)
 	if err != nil {
-		return nil, fmt.Errorf("failed to generate app files: %w", err)
+		return nil, "", fmt.Errorf("failed to generate app files: %w", err)
 	}
-	result.FileMap = fileMap
-	return result, nil
+	for name, path := range fileMap {
+		if name == themeFile {
+			continue
+		}
+		if a.options.SQLite != "" {
+			result.FileMap[name] = path
+		}
+	}
+	return result, fileMap[themeFile], nil
+}
+
+func themeData(theme styles.Theme) map[string]any {
+	c := theme.Colors
+	return map[string]any{
+		"Name":                  theme.Name,
+		"Base":                  theme.Type,
+		"Primary":               c.Primary,
+		"Tertiary":              c.Tertiary,
+		"Surface":               c.Surface,
+		"SurfaceVariant":        c.SurfaceVariant,
+		"SurfaceBorder":         c.SurfaceBorder,
+		"Selection":             c.Selection,
+		"TextOnSurface":         c.TextOnSurface,
+		"TextOnSurfaceEmphasis": c.TextOnSurfaceEmphasis,
+		"TextOnSurfaceVariant":  c.TextOnSurfaceVariant,
+		"TextOnSurfaceMuted":    c.TextOnSurfaceMuted,
+		"TextOnPrimary":         c.TextOnPrimary,
+		"TextOnError":           c.TextOnError,
+		"Accent":                c.Accent,
+		"Success":               c.Success,
+		"Info":                  c.Info,
+		"Warning":               c.Warning,
+		"Error":                 c.Error,
+		"Link":                  c.Link,
+		"InlineCode":            c.InlineCode,
+		"Added":                 c.Added,
+		"Removed":               c.Removed,
+		"Modified":              c.Modified,
+		"Cursor":                c.Cursor,
+	}
 }
 
 func (a *App) syncClientConfig() error {
@@ -320,13 +368,17 @@ func (a *App) Sync(ctx *app.Context) error {
 		return fmt.Errorf("failed to remove the old utena git hook: %w", err)
 	}
 
-	result, err := a.Generate(ctx)
+	result, themePath, err := a.generateFiles(ctx)
 	if err != nil {
 		return err
 	}
 
 	if err := app.SyncAppFiles(result.FileMap, result.DestDir); err != nil {
 		return fmt.Errorf("failed to sync app files: %w", err)
+	}
+
+	if err := app.SyncAppFile(themeFile, themePath, themeDir); err != nil {
+		return fmt.Errorf("failed to sync the theme: %w", err)
 	}
 
 	return a.syncClientConfig()
@@ -350,7 +402,7 @@ func removeGitHook() error {
 }
 
 func removeOrphans() error {
-	for _, name := range []string{"daemon.json", "theme.json"} {
+	for _, name := range []string{"daemon.json"} {
 		path, err := util.NormalizeFilePath("~/.config/utena/" + name)
 		if err != nil {
 			return fmt.Errorf("failed to resolve %s: %w", name, err)
