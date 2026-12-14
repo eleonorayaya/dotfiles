@@ -30,7 +30,7 @@ var Sylveon = styles.Theme{
 		SurfaceBorder:         "#eebccc",
 		TextOnSurface:         "#5a2a3a",
 		TextOnSurfaceVariant:  "#7d4a52",
-		TextOnSurfaceMuted:    "#a07a80",
+		TextOnSurfaceMuted:    "#80565f",
 		TextOnSurfaceEmphasis: "#3a1220",
 		Primary:               "#a80848",
 		PrimaryVariant:        "#c8306a",
