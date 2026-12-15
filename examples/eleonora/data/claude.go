@@ -81,6 +81,8 @@ func ClaudeOptions() claude.Options {
 		SandboxExcludedCommands: []string{
 			"shizuku sync",
 			"shizuku sync *",
+			"claude plugin eval",
+			"claude plugin eval *",
 		},
 		AllowedBashCommands: []string{
 			"brew --prefix:*",
