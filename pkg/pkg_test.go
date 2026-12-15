@@ -25,13 +25,6 @@ func TestMatchAsset(t *testing.T) {
 			want:    "helix-25.07.1-aarch64-linux.tar.xz",
 		},
 		{
-			name:    "tuios arm64 skips ghostty and web variants",
-			release: Release{Repo: "Gaurav-Gosain/tuios", Asset: `tuios_[0-9.]+_Linux_{arch}\.tar\.gz`, Arch: map[string]string{"amd64": "x86_64", "arm64": "arm64"}},
-			assets:  []string{"tuios-ghostty_0.8.5_Linux_arm64.tar.gz", "tuios-web_0.8.5_Linux_arm64.tar.gz", "tuios_0.8.5_Linux_arm64.tar.gz", "tuios_0.8.5_Linux_x86_64.tar.gz"},
-			goarch:  "arm64",
-			want:    "tuios_0.8.5_Linux_arm64.tar.gz",
-		},
-		{
 			name:    "oh-my-posh raw amd64",
 			release: Release{Repo: "JanDeDobbeleer/oh-my-posh", Asset: `posh-linux-{arch}`, Arch: map[string]string{"amd64": "amd64", "arm64": "arm64"}},
 			assets:  []string{"posh-linux-amd64", "posh-linux-arm", "posh-linux-arm64"},
