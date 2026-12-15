@@ -46,7 +46,7 @@ func (a *App) Name() string {
 }
 
 func (a *App) Install(ctx *app.Context) error {
-	if err := pkg.Install(pkg.Spec{Brew: "anomalyco/tap/opencode", Bin: "opencode"}); err != nil {
+	if err := pkg.Install(pkg.Spec{Brew: "opencode", Bin: "opencode"}); err != nil {
 		return fmt.Errorf("failed to install opencode: %w", err)
 	}
 
