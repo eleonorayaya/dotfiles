@@ -892,7 +892,7 @@ func TestThemeJSON_RolesMapToTheirFields(t *testing.T) {
 		"cursor":      c.Cursor,
 		"bg-selected": c.SurfaceHighlight, "border-focus": c.Primary, "text-time": c.TextOnSurfaceVariant, "brand-alt": c.PrimaryVariant, "review": c.Primary, "paused": c.TextOnSurfaceMuted, "path": c.Path, "emph": c.Emphasis, "success": c.Success, "on-success": c.TextOnSuccess, "warning": c.Warning, "on-warning": c.TextOnWarning, "info": c.Info, "on-info": c.TextOnInfo, "tertiary": c.Tertiary, "on-tertiary": c.TextOnTertiary, "secondary": c.Secondary, "on-secondary": c.TextOnSecondary, "on-cursor": c.CursorText,
 		"accent": c.Primary, "accent_alt": c.Tertiary, "muted": c.TextOnSurfaceVariant,
-		"faint": c.TextOnSurfaceMuted, "border": c.SurfaceBorder, "selection": c.SurfaceHighlight,
+		"faint": c.TextOnSurfaceMuted, "border": c.SurfaceBorder, "selection": c.Selection,
 		"bar": c.SurfaceVariant, "on_accent": c.TextOnPrimary, "wait": c.Primary, "ok": c.Success,
 	}
 	for key, value := range want {
