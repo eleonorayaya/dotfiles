@@ -47,7 +47,7 @@ func ClaudeOptions() claude.Options {
 			"bubbletea-tui@eleonorayaya-claude-code",
 		},
 		Mods: []app.Mod{
-			claude.PillFooter(claude.PillFooterOptions{}),
+			claude.PillFooter(),
 		},
 		Env: map[string]string{
 			"CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING": "1",
