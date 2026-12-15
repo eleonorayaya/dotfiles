@@ -322,6 +322,17 @@ func themeData(theme styles.Theme) map[string]any {
 		"Removed":               c.Removed,
 		"Modified":              c.Modified,
 		"Cursor":                c.Cursor,
+		"SurfaceHighlight":      c.SurfaceHighlight,
+		"PrimaryVariant":        c.PrimaryVariant,
+		"Path":                  c.Path,
+		"Emphasis":              c.Emphasis,
+		"TextOnSuccess":         c.TextOnSuccess,
+		"TextOnWarning":         c.TextOnWarning,
+		"TextOnInfo":            c.TextOnInfo,
+		"TextOnTertiary":        c.TextOnTertiary,
+		"Secondary":             c.Secondary,
+		"TextOnSecondary":       c.TextOnSecondary,
+		"CursorText":            c.CursorText,
 	}
 }
 
