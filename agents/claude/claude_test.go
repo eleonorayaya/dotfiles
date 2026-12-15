@@ -891,8 +891,8 @@ func TestPillFooterThemeOptions(t *testing.T) {
 }
 
 func TestPillFooterReportCommand(t *testing.T) {
-	options := PillFooter(PillFooterOptions{ReportCommand: "tuios agent-statusline claude-code"}).ResolveOptions(styles.Theme{})
-	if options["reportCommand"] != "tuios agent-statusline claude-code" {
+	options := PillFooter(PillFooterOptions{ReportCommand: "agent-statusline claude-code"}).ResolveOptions(styles.Theme{})
+	if options["reportCommand"] != "agent-statusline claude-code" {
 		t.Errorf("expected report command option, got %v", options["reportCommand"])
 	}
 }

@@ -45,7 +45,6 @@ import (
 	"github.com/eleonorayaya/shizuku/programs/terminal"
 	"github.com/eleonorayaya/shizuku/programs/terminalbrowser"
 	"github.com/eleonorayaya/shizuku/programs/terraform"
-	"github.com/eleonorayaya/shizuku/programs/tuios"
 	"github.com/eleonorayaya/shizuku/programs/utena"
 	"github.com/eleonorayaya/shizuku/programs/vesktop"
 	"github.com/eleonorayaya/shizuku/styles"
@@ -92,12 +91,8 @@ func main() {
 			helix.New(helix.Options{}),
 			bat.New(),
 			lsd.New(),
-			tuios.New(tuios.Options{}),
 		),
 		shizuku.WithProfile("coder",
-			shizuku.WithPrograms(
-				tuios.New(tuios.Options{Remote: true}),
-			),
 			shizuku.WithAgents(
 				claude.New(data.CoderClaudeOptions()),
 			),
@@ -125,7 +120,6 @@ func main() {
 				sketchybar.New(sketchybar.Options{}),
 				terminalbrowser.New(),
 				terraform.New(),
-				tuios.New(tuios.Options{}),
 				utena.New(utena.Options{}),
 			),
 			shizuku.WithAgents(

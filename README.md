@@ -8,7 +8,7 @@ Shizuku manages application configurations by generating files from templates, d
 
 ## Servers
 
-The base profile is a minimal, server-safe set: git, zsh (vi-mode + oh-my-posh), helix, bat, lsd, tuios. On Debian/Ubuntu it installs via apt, falling back to GitHub release binaries in `~/.local/bin`.
+The base profile is a minimal, server-safe set: git, zsh (vi-mode + oh-my-posh), helix, bat, lsd. On Debian/Ubuntu it installs via apt, falling back to GitHub release binaries in `~/.local/bin`.
 
 ```sh
 mkdir -p ~/.local/bin

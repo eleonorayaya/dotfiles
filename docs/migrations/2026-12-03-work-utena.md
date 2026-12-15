@@ -70,7 +70,7 @@ aerospace reload-config
 sketchybar --reload
 ```
 
-`|| true` skips what the machine never had. The `grep` and `git config` lines must print nothing. Reload kitty (ctrl+shift+f5), restart the tuios daemon, and open new shells and Claude sessions. If `claude mcp list` shows an old utena server, remove it with `claude mcp remove -s user NAME`.
+`|| true` skips what the machine never had. The `grep` and `git config` lines must print nothing. Reload kitty (ctrl+shift+f5), and open new shells and Claude sessions. If `claude mcp list` shows an old utena server, remove it with `claude mcp remove -s user NAME`.
 
 ## 7. Work: Host
 
