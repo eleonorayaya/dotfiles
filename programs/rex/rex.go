@@ -44,7 +44,7 @@ func (a *App) Generate(ctx *app.Context) (*app.GenerateResult, error) {
 		"Name":       theme.Name,
 		"Type":       theme.Type,
 		"Colors":     theme.Colors,
-		"Background": ctx.Styles.TerminalBackground(),
+		"Background": theme.Colors.Surface,
 	}
 
 	fileMap, err := app.GenerateAppFiles("rex", contents, data, ctx.OutDir)
