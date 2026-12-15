@@ -40,6 +40,7 @@ func TestGenerateThemeUsesPalette(t *testing.T) {
 	for _, want := range []string{
 		"palette = 0=" + themes.Sylveon.Colors.Palette.Black + "\n",
 		"palette = 15=" + themes.Sylveon.Colors.Palette.BrightWhite + "\n",
+		"background = " + themes.Sylveon.Colors.Surface + "\n",
 		"foreground = " + themes.Sylveon.Colors.TextOnSurface + "\n",
 	} {
 		if !strings.Contains(theme, want) {
