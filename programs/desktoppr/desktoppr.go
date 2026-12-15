@@ -12,7 +12,7 @@ import (
 //go:embed all:contents
 var contents embed.FS
 
-const wallpaperPath = "~/.config/desktoppr/sylveon-bg.jpg"
+const wallpaperPath = "~/.config/desktoppr/kiki-night.jpg"
 
 type App struct{}
 
