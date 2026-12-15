@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 
@@ -16,6 +17,11 @@ import (
 
 //go:embed all:contents
 var contents embed.FS
+
+const (
+	tap        = "anomalyco/tap"
+	tapFormula = tap + "/opencode"
+)
 
 var (
 	allowEntry     = regexp.MustCompile(`^[A-Za-z0-9._/= -]+(:\*)?$`)
@@ -46,11 +52,61 @@ func (a *App) Name() string {
 }
 
 func (a *App) Install(ctx *app.Context) error {
-	if err := pkg.Install(pkg.Spec{Brew: "anomalyco/tap/opencode", Bin: "opencode"}); err != nil {
+	migrated, err := leaveTap()
+	if err != nil {
+		return fmt.Errorf("failed to move opencode off the anomalyco tap: %w", err)
+	}
+	if migrated {
+		if _, err := pkg.Run("", nil, "brew", "install", "opencode"); err != nil {
+			return fmt.Errorf("failed to install opencode from homebrew core: %w", err)
+		}
+		return nil
+	}
+
+	if err := pkg.Install(pkg.Spec{Brew: "opencode", Bin: "opencode"}); err != nil {
 		return fmt.Errorf("failed to install opencode: %w", err)
 	}
 
 	return nil
+}
+
+func leaveTap() (bool, error) {
+	if runtime.GOOS != "darwin" {
+		return false, nil
+	}
+
+	out, err := pkg.Run("", nil, "brew", "list", "--formula", "--full-name")
+	if err != nil {
+		return false, fmt.Errorf("failed to list brew formulae: %w", err)
+	}
+
+	migrated := false
+	remaining := false
+	for _, name := range strings.Fields(string(out)) {
+		switch {
+		case name == tapFormula:
+			if _, err := pkg.Run("", nil, "brew", "uninstall", tapFormula); err != nil {
+				return false, fmt.Errorf("failed to uninstall %s: %w", tapFormula, err)
+			}
+			migrated = true
+		case strings.HasPrefix(name, tap+"/"):
+			remaining = true
+		}
+	}
+
+	if remaining {
+		return migrated, nil
+	}
+	tapped, err := pkg.Run("", nil, "brew", "tap")
+	if err != nil {
+		return false, fmt.Errorf("failed to list brew taps: %w", err)
+	}
+	if slices.Contains(strings.Fields(string(tapped)), tap) {
+		if _, err := pkg.Run("", nil, "brew", "untap", tap); err != nil {
+			slog.Warn("could not untap anomalyco/tap", "error", err)
+		}
+	}
+	return migrated, nil
 }
 
 func (a *App) Generate(ctx *app.Context, agents app.AgentContext) (*app.GenerateResult, error) {
