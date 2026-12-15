@@ -834,6 +834,7 @@ var themeRoles = []string{
 	"brand", "on-brand", "needs", "new", "mark",
 	"done", "progress", "working", "blocked", "sentback", "external",
 	"link", "code", "heading", "added", "removed", "modified", "error", "on-error", "cursor",
+	"bg-selected", "border-focus", "text-time", "brand-alt", "review", "paused", "path", "emph", "success", "on-success", "warning", "on-warning", "info", "on-info", "tertiary", "on-tertiary", "secondary", "on-secondary", "on-cursor",
 }
 
 var themeLegacyKeys = []string{
@@ -888,9 +889,10 @@ func TestThemeJSON_RolesMapToTheirFields(t *testing.T) {
 		"working": c.Success, "blocked": c.Error, "sentback": c.Warning, "external": c.Tertiary,
 		"link": c.Link, "code": c.InlineCode, "heading": c.Primary, "added": c.Added,
 		"removed": c.Removed, "modified": c.Modified, "error": c.Error, "on-error": c.TextOnError,
-		"cursor": c.Cursor,
+		"cursor":      c.Cursor,
+		"bg-selected": c.SurfaceHighlight, "border-focus": c.Primary, "text-time": c.TextOnSurfaceVariant, "brand-alt": c.PrimaryVariant, "review": c.Primary, "paused": c.TextOnSurfaceMuted, "path": c.Path, "emph": c.Emphasis, "success": c.Success, "on-success": c.TextOnSuccess, "warning": c.Warning, "on-warning": c.TextOnWarning, "info": c.Info, "on-info": c.TextOnInfo, "tertiary": c.Tertiary, "on-tertiary": c.TextOnTertiary, "secondary": c.Secondary, "on-secondary": c.TextOnSecondary, "on-cursor": c.CursorText,
 		"accent": c.Primary, "accent_alt": c.Tertiary, "muted": c.TextOnSurfaceVariant,
-		"faint": c.TextOnSurfaceMuted, "border": c.SurfaceBorder, "selection": c.Selection,
+		"faint": c.TextOnSurfaceMuted, "border": c.SurfaceBorder, "selection": c.SurfaceHighlight,
 		"bar": c.SurfaceVariant, "on_accent": c.TextOnPrimary, "wait": c.Primary, "ok": c.Success,
 	}
 	for key, value := range want {
