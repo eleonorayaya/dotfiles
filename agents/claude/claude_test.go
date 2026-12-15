@@ -874,7 +874,7 @@ func TestMergePluginConfigsUsesThemeOptionsWithExplicitOverride(t *testing.T) {
 func TestPillFooterThemeOptions(t *testing.T) {
 	theme := styles.Theme{Colors: styles.ThemeColors{PrimaryVariant: "#c8306a", SurfaceBorder: "#eebccc"}}
 
-	options := PillFooter(PillFooterOptions{}).ResolveOptions(theme)
+	options := PillFooter().ResolveOptions(theme)
 
 	if options["heartColor"] != "#c8306a" {
 		t.Errorf("expected hearts from primary variant, got %v", options["heartColor"])
@@ -885,15 +885,8 @@ func TestPillFooterThemeOptions(t *testing.T) {
 	if _, ok := options["modelText"]; ok {
 		t.Error("expected empty theme colors to be omitted")
 	}
-	if PillFooter(PillFooterOptions{}).PluginID() != "pill-footer@eleonorayaya-claude-code" {
-		t.Errorf("unexpected plugin id %s", PillFooter(PillFooterOptions{}).PluginID())
-	}
-}
-
-func TestPillFooterReportCommand(t *testing.T) {
-	options := PillFooter(PillFooterOptions{ReportCommand: "tuios agent-statusline claude-code"}).ResolveOptions(styles.Theme{})
-	if options["reportCommand"] != "tuios agent-statusline claude-code" {
-		t.Errorf("expected report command option, got %v", options["reportCommand"])
+	if PillFooter().PluginID() != "pill-footer@eleonorayaya-claude-code" {
+		t.Errorf("unexpected plugin id %s", PillFooter().PluginID())
 	}
 }
 

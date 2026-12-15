@@ -57,7 +57,7 @@ pkg.Spec{
 
 ## Themes
 
-`styles.ThemeColors` has a 16-color terminal `Palette` and role fields (`Keyword`, `String`, `Path`, `Added`, …). Terminal palettes (kitty, tuios) read `Palette`; everything else reads roles. `styles.WithTheme` fills empty roles from the palette. Every theme must be listed in `styles/themes/themes.go` (`themes.All`), which the tests check.
+`styles.ThemeColors` has a 16-color terminal `Palette` and role fields (`Keyword`, `String`, `Path`, `Added`, …). Terminal palettes (kitty) read `Palette`; everything else reads roles. `styles.WithTheme` fills empty roles from the palette. Every theme must be listed in `styles/themes/themes.go` (`themes.All`), which the tests check.
 
 Import iTerm2 schemes with `task theme:import -- [-name X] [-primary magenta] <file-or-url>...` (flags before files). It writes `styles/themes/<name>.go`, registers it in `themes.All`, and prints low-contrast warnings.
 
@@ -67,9 +67,7 @@ The base profile is server-safe. `desktop` holds macOS apps, languages and agent
 
 No profile but `work` runs a utena server: `work` runs one as a LaunchAgent on SQLite and points the utena CLI at it on localhost, and `personal` points the CLI at the homelab server, whose URL is not in the repo: `main.go` passes `os.Getenv("UTENA_SERVER_URL")`, which `~/.config/shizuku/secrets.env` provides in every zsh (utena has no env var for `client.server`). Both set `utena.Options{ServerURL}` in `examples/eleonora/main.go`; the server needs a token before it starts, and tokens are never in this repo.
 
-`coder` is base plus remote-workspace variants: `tuios.Options{Remote: true}` (no laptop after-attach hook, no install) and `data.CoderClaudeOptions()` (`Remote: true` skips the sandbox, the `disableClaudeAiConnectors` deletion and `~/.claude.json`). The root `install.sh` bootstraps it on a Linux workspace.
-
-The tuios config sets `preferred_shell = '/bin/zsh'` on every profile (`/bin/zsh` exists on macOS and on usrmerged Ubuntu; tuios falls back to `$SHELL` without it), so panes are zsh even when the tuios daemon started before `chsh`.
+`coder` is base plus a remote-workspace variant, `data.CoderClaudeOptions()` (`Remote: true` skips the sandbox, the `disableClaudeAiConnectors` deletion and `~/.claude.json`). The root `install.sh` bootstraps it on a Linux workspace.
 
 ## Managing Shared Claude Code Settings
 
