@@ -32,7 +32,6 @@ import (
 	"github.com/eleonorayaya/shizuku/programs/glow"
 	"github.com/eleonorayaya/shizuku/programs/helix"
 	"github.com/eleonorayaya/shizuku/programs/jankyborders"
-	"github.com/eleonorayaya/shizuku/programs/kitty"
 	"github.com/eleonorayaya/shizuku/programs/kubernetes"
 	"github.com/eleonorayaya/shizuku/programs/lsd"
 	"github.com/eleonorayaya/shizuku/programs/mise"
@@ -112,7 +111,6 @@ func main() {
 				glow.New(),
 				helix.New(helix.Options{Steel: true}),
 				jankyborders.New(),
-				kitty.New(),
 				kubernetes.New(),
 				notion.New(notion.Options{DisableClaudeMCP: true}),
 				rex.New(),
