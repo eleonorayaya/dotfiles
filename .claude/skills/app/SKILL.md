@@ -19,7 +19,7 @@ When invoked, this skill helps you:
 
 Apps live under `apps/` in one of three category directories:
 - `apps/languages/` — language toolchains (e.g. `golang`, `rust`)
-- `apps/programs/` — regular programs (e.g. `helix`, `kitty`)
+- `apps/programs/` — regular programs (e.g. `helix`, `git`)
 - `apps/agents/` — agentic coding tools (e.g. `claude`)
 
 Each shizuku app follows this pattern:
@@ -61,7 +61,7 @@ Apps can optionally implement:
 Ask the user:
 1. **Category** - Which category does this app belong to?
    - `languages/` - language toolchains (e.g. golang, rust)
-   - `programs/` - regular programs (e.g. helix, kitty)
+   - `programs/` - regular programs (e.g. helix, git)
    - `agents/` - agentic coding tools (e.g. claude)
 2. **App name** - What is the name of the application? (e.g., "glow", "alacritty")
 3. **Default enabled** - Should this app be enabled by default? (most apps: true, optional services: false)
@@ -428,7 +428,7 @@ All utilities are **idempotent** - safe to call multiple times.
 - Remote: Clones the zsh-vi-mode plugin from GitHub
 
 ### App with Custom Installer
-- App: kitty
+- App: example
 - Default enabled: true
 - Installation: Uses curl installation script (not Homebrew)
-- Syncs to: ~/.config/kitty/
+- Syncs to: ~/.config/example/
