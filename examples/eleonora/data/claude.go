@@ -88,6 +88,7 @@ func ClaudeOptions() claude.Options {
 		AllowedBashCommands: []string{
 			"brew --prefix:*",
 			"npx nx:*",
+			"utena:*",
 		},
 		AllowedToolPermissions: []string{
 			"Read(//tmp/**)",

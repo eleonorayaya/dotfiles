@@ -40,12 +40,13 @@ func TestAutoModeRulesCoverWorkspaceCheckouts(t *testing.T) {
 	}
 }
 
-func TestAutoModeAllowsUtenaCLI(t *testing.T) {
-	allow := strings.Join(ClaudeOptions().AutoMode.Allow, "\n")
-	for _, want := range []string{"utena CLI", "utena work approve", "utena work send-back"} {
-		if !strings.Contains(allow, want) {
-			t.Errorf("allow rules missing %q", want)
-		}
+func TestUtenaIsAnAllowedCommandNotAnAutoModeRule(t *testing.T) {
+	opts := ClaudeOptions()
+	if !slices.Contains(opts.AllowedBashCommands, "utena:*") {
+		t.Error("allowed bash commands missing utena:*")
+	}
+	if strings.Contains(strings.Join(opts.AutoMode.Allow, "\n"), "utena CLI") {
+		t.Error("auto mode allow rules should not carry a utena rule")
 	}
 }
 
