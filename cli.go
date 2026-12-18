@@ -103,24 +103,24 @@ func (b *Builder) Command() *cobra.Command {
 	}
 
 	installCmd := &cobra.Command{
-		Use:   "install",
-		Short: "Install application dependencies",
+		Use:   "install [app...]",
+		Short: "Install application dependencies (all apps, or only the named ones)",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := b.resolveProfile(); err != nil {
 				return err
 			}
-			return b.Install(context.Background())
+			return b.Install(context.Background(), args...)
 		},
 	}
 
 	upgradeCmd := &cobra.Command{
-		Use:   "upgrade",
-		Short: "Upgrade installed application packages to their latest versions (see 'update' to update shizuku itself)",
+		Use:   "upgrade [app...]",
+		Short: "Upgrade installed application packages to their latest versions, all or only the named apps (see 'update' to update shizuku itself)",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := b.resolveProfile(); err != nil {
 				return err
 			}
-			return b.Upgrade(context.Background())
+			return b.Upgrade(context.Background(), args...)
 		},
 	}
 

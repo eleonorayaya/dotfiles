@@ -153,6 +153,33 @@ func TestInstall_ContinuesAndJoinsErrors(t *testing.T) {
 	}
 }
 
+func TestInstall_OnlyNamedApps(t *testing.T) {
+	calls := []string{}
+	b := New(
+		WithOutDir(t.TempDir()),
+		WithPrograms(failingInstaller{name: "a", calls: &calls}, failingInstaller{name: "b", calls: &calls}),
+	)
+	err := b.Install(context.Background(), "b")
+	if err == nil || strings.Join(calls, ",") != "b" {
+		t.Errorf("expected only b to run, got calls %v err %v", calls, err)
+	}
+}
+
+func TestInstall_UnknownAppListsKnown(t *testing.T) {
+	calls := []string{}
+	b := New(
+		WithOutDir(t.TempDir()),
+		WithPrograms(failingInstaller{name: "a", calls: &calls}, failingInstaller{name: "b", calls: &calls}),
+	)
+	err := b.Install(context.Background(), "nope")
+	if err == nil || !strings.Contains(err.Error(), "known apps: a, b") {
+		t.Errorf("expected unknown-app error listing apps, got %v", err)
+	}
+	if len(calls) != 0 {
+		t.Errorf("expected nothing to run, got %v", calls)
+	}
+}
+
 type fakeShellProgram struct{ name, script string }
 
 func (f fakeShellProgram) Name() string { return f.name }
