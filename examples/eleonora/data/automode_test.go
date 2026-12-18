@@ -39,3 +39,18 @@ func TestAutoModeRulesCoverWorkspaceCheckouts(t *testing.T) {
 		}
 	}
 }
+
+func TestAutoModeAllowsUtenaCLI(t *testing.T) {
+	allow := strings.Join(ClaudeOptions().AutoMode.Allow, "\n")
+	for _, want := range []string{"utena CLI", "utena work approve", "utena work send-back"} {
+		if !strings.Contains(allow, want) {
+			t.Errorf("allow rules missing %q", want)
+		}
+	}
+}
+
+func TestSandboxAllowsWritingSharedRepos(t *testing.T) {
+	if !slices.Contains(ClaudeOptions().SandboxAllowWrite, "~/utena/repos") {
+		t.Error("sandbox write paths missing ~/utena/repos")
+	}
+}

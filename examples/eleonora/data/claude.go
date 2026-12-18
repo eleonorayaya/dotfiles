@@ -77,6 +77,7 @@ func ClaudeOptions() claude.Options {
 			"/dev/ttys*",
 			"~/.docker",
 			"~/.colima",
+			"~/utena/repos",
 		},
 		SandboxExcludedCommands: []string{
 			"shizuku sync",
