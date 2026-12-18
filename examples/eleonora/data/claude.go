@@ -77,6 +77,7 @@ func ClaudeOptions() claude.Options {
 			"/dev/ttys*",
 			"~/.docker",
 			"~/.colima",
+			"~/utena/repos",
 		},
 		SandboxExcludedCommands: []string{
 			"shizuku sync",
@@ -87,6 +88,7 @@ func ClaudeOptions() claude.Options {
 		AllowedBashCommands: []string{
 			"brew --prefix:*",
 			"npx nx:*",
+			"utena:*",
 		},
 		AllowedToolPermissions: []string{
 			"Read(//tmp/**)",
