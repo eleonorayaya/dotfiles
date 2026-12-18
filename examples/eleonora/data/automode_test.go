@@ -39,3 +39,15 @@ func TestAutoModeRulesCoverWorkspaceCheckouts(t *testing.T) {
 		}
 	}
 }
+
+func TestClaudeOptionsAllowUtenaCommands(t *testing.T) {
+	if !slices.Contains(ClaudeOptions().AllowedBashCommands, "utena:*") {
+		t.Error("allowed bash commands missing utena:*")
+	}
+}
+
+func TestSandboxAllowsWritingSharedRepos(t *testing.T) {
+	if !slices.Contains(ClaudeOptions().SandboxAllowWrite, "~/utena/repos") {
+		t.Error("sandbox write paths missing ~/utena/repos")
+	}
+}
