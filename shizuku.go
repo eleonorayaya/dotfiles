@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -400,19 +401,19 @@ func (b *Builder) diffEnv(profile Profile, outDir string) (*app.GenerateResult, 
 	return envResult, envChanged, nil
 }
 
-func (b *Builder) Install(ctx context.Context) error {
-	return b.runInstallers("install")
+func (b *Builder) Install(ctx context.Context, only ...string) error {
+	return b.runInstallers("install", only)
 }
 
-func (b *Builder) Upgrade(ctx context.Context) error {
+func (b *Builder) Upgrade(ctx context.Context, only ...string) error {
 	if err := pkg.SetUpgrade(true); err != nil {
 		return fmt.Errorf("failed to enable upgrade mode: %w", err)
 	}
 	defer pkg.SetUpgrade(false)
-	return b.runInstallers("upgrade")
+	return b.runInstallers("upgrade", only)
 }
 
-func (b *Builder) runInstallers(verb string) error {
+func (b *Builder) runInstallers(verb string, only []string) error {
 	outDir, err := b.resolveOutDir()
 	if err != nil {
 		return err
@@ -423,7 +424,26 @@ func (b *Builder) runInstallers(verb string) error {
 		return err
 	}
 
+	if len(only) > 0 {
+		statuses, err := b.List()
+		if err != nil {
+			return err
+		}
+		var known []string
+		for _, s := range statuses {
+			known = append(known, s.Name)
+		}
+		for _, name := range only {
+			if !slices.Contains(known, name) {
+				return fmt.Errorf("unknown app %q; known apps: %s", name, strings.Join(known, ", "))
+			}
+		}
+	}
+
 	install := func(named app.Named) error {
+		if len(only) > 0 && !slices.Contains(only, named.Name()) {
+			return nil
+		}
 		installer, ok := named.(app.Installer)
 		if !ok {
 			return nil
