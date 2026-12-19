@@ -70,8 +70,8 @@ func TestDropCloneOnOtherBranch(t *testing.T) {
 		branch   string
 		wantKept bool
 	}{
-		"on next": {branch: "next", wantKept: true},
-		"on main": {branch: "main", wantKept: false},
+		"on next": {branch: "next", wantKept: false},
+		"on main": {branch: "main", wantKept: true},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -820,7 +820,7 @@ func TestAgentConfigAllowsTheServerHostFromTheServerURL(t *testing.T) {
 func TestAgentConfigRegistersTheUtenaPluginFromNext(t *testing.T) {
 	cfg := New(Options{}).AgentConfig()
 
-	want := map[string]app.Marketplace{"utena": {Repo: "eleonorayaya/utena", Ref: "next"}}
+	want := map[string]app.Marketplace{"utena": {Repo: "eleonorayaya/utena", Ref: "main"}}
 	if !reflect.DeepEqual(cfg.Marketplaces, want) {
 		t.Errorf("Marketplaces = %v, want %v", cfg.Marketplaces, want)
 	}
