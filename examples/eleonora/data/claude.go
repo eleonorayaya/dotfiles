@@ -33,7 +33,7 @@ func CoderClaudeOptions() claude.Options {
 }
 
 func ClaudeOptions() claude.Options {
-	autoCompactEnabled := false
+	autoCompactEnabled := true
 	return claude.Options{
 		ClaudeMD: claudeMD,
 		Marketplaces: map[string]app.Marketplace{
