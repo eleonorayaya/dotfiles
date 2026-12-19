@@ -42,7 +42,7 @@ func (a *App) Install(ctx *app.Context) error {
 }
 
 func (a *App) Clean(ctx *app.Context) error {
-	return trimGoBuildCache()
+	return cleanGoCaches()
 }
 
 func (a *App) AgentConfig() app.AgentConfig {
