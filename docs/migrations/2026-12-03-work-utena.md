@@ -43,7 +43,7 @@ mkdir -p "$(dirname "$f")"
 task run -- --profile work install
 ```
 
-This installs `dolt` and `bd` with brew, builds utena `next` into `~/go/bin`, creates `~/utena/dolt`, and loads the Dolt agent and then the server agent. The first `utena work` or `project` command creates the database `ut` in Dolt; there is nothing to run. If it reports a launchctl error for either agent, run it again.
+This installs `dolt` and `bd` with brew, builds utena `main` into `~/go/bin`, creates `~/utena/dolt`, and loads the Dolt agent and then the server agent. The first `utena work` or `project` command creates the database `ut` in Dolt; there is nothing to run. If it reports a launchctl error for either agent, run it again.
 
 ## 5. Work: Remove the old binaries
 

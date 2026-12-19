@@ -27,7 +27,7 @@ var contents embed.FS
 
 const (
 	repoURL  = "https://github.com/eleonorayaya/utena"
-	branch   = "next"
+	branch   = "main"
 	cloneDir = ".local/src/utena"
 
 	// completionInit loads utena's zsh completion. It runs after compinit,
@@ -73,7 +73,7 @@ func (a *App) Name() string {
 func (a *App) AgentConfig() app.AgentConfig {
 	return app.AgentConfig{
 		Marketplaces: map[string]app.Marketplace{
-			"utena": {Repo: "eleonorayaya/utena", Ref: "next"},
+			"utena": {Repo: "eleonorayaya/utena", Ref: "main"},
 		},
 		Plugins:                 []string{"utena@utena"},
 		SandboxExcludedCommands: []string{"utena *"},
@@ -221,7 +221,7 @@ func loadAgent(label, domain, plistPath, markerPath string, plist []byte) error 
 }
 
 // dropCloneOnOtherBranch removes the build clone if it has another branch
-// checked out, such as the old utena's main, so the next clone starts clean
+// checked out, such as next, so the next clone starts clean
 // on branch. The clone holds no work of its own: it exists only to build from.
 func dropCloneOnOtherBranch(dest string) error {
 	repoPath, err := util.NormalizeFilePath(dest)
