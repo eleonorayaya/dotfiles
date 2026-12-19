@@ -219,3 +219,37 @@ func TestCollectEnvSetups_PassesAgentContextToContextualEnv(t *testing.T) {
 		t.Fatalf("setups = %+v", setups)
 	}
 }
+
+type fakeCleaner struct {
+	name string
+	ran  *[]string
+}
+
+func (f fakeCleaner) Name() string { return f.name }
+
+func (f fakeCleaner) Clean(ctx *app.Context) error {
+	*f.ran = append(*f.ran, f.name)
+	return nil
+}
+
+func TestClean_RunsOnlyCleaners(t *testing.T) {
+	var ran []string
+	b := New(
+		WithOutDir(t.TempDir()),
+		WithPrograms(fakeProgram{name: "git"}, fakeCleaner{name: "a", ran: &ran}, fakeCleaner{name: "b", ran: &ran}),
+	)
+	if err := b.Clean(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(ran, ","); got != "a,b" {
+		t.Errorf("ran = %q, want a,b", got)
+	}
+
+	ran = nil
+	if err := b.Clean(context.Background(), "b"); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(ran, ","); got != "b" {
+		t.Errorf("ran = %q, want b", got)
+	}
+}

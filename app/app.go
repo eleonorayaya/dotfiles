@@ -30,6 +30,10 @@ type Installer interface {
 	Install(ctx *Context) error
 }
 
+type Cleaner interface {
+	Clean(ctx *Context) error
+}
+
 type FileGenerator interface {
 	Generate(ctx *Context) (*GenerateResult, error)
 }
