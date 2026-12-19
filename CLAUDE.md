@@ -42,7 +42,7 @@ The builder collects every enabled app's `AgentConfig()` into a `SyncContext` be
 
 ## Go Build Cache
 
-`shizuku clean [app...]` runs `Clean(ctx)` on every app in the profile that implements `app.Cleaner` (or only the named ones), printing what each deletes and its size. It has no dry-run flag because `diff` is the only preview command; a Cleaner prints its plan, then deletes. Only caches the tool already knows about belong in a `Clean()`. The `golang` app's `Clean()` runs `go clean -cache` when `go env GOCACHE` holds more than `cacheLimitBytes` (20 GB, in `languages/golang/cache.go`). Go itself only drops entries unused for 5 days, which let many agent checkouts fill the disk. Nothing runs it on a timer: run `task run -- clean` when the disk fills.
+`shizuku clean [app...]` runs `Clean(ctx)` on every app in the profile that implements `app.Cleaner` (or only the named ones), printing what each deletes and its size. It has no dry-run flag because `diff` is the only preview command; a Cleaner prints its plan, then deletes. Only caches the tool already knows about belong in a `Clean()`. The `golang` app's `Clean()` (constants in `languages/golang/cache.go`) covers: the Go build cache (`go clean -cache` when `go env GOCACHE` is over `cacheLimitBytes`, 20 GB); the golangci-lint cache (`golangci-lint cache clean` when the `Dir` from `golangci-lint cache status` is over `lintCacheLimitBytes`, 5 GB; skipped if it is not installed); and `go-build*` directories directly in the OS temp dir not modified for `tempDirMaxAge` (24 h), each printed with its size. Go itself only drops entries unused for 5 days, which let many agent checkouts fill the disk. Nothing runs it on a timer: run `task run -- clean` when the disk fills.
 
 ## Installing Packages
 
