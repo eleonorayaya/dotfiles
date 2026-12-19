@@ -3,7 +3,6 @@ package golang
 import (
 	"fmt"
 	"io/fs"
-	"log/slog"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -33,16 +32,20 @@ func cacheSize(dir string) (int64, error) {
 	return total, nil
 }
 
+func gb(n int64) string {
+	return fmt.Sprintf("%.1f GB", float64(n)/(1<<30))
+}
+
 func trimCache(dir string, limit int64, clean func() error) error {
 	size, err := cacheSize(dir)
 	if err != nil {
 		return err
 	}
 	if size <= limit {
-		slog.Debug("go build cache is within its limit", "bytes", size, "limit", limit)
+		fmt.Printf("go build cache: %s, within the %s limit, nothing to delete\n", gb(size), gb(limit))
 		return nil
 	}
-	slog.Info("go build cache is over its limit, cleaning it", "bytes", size, "limit", limit)
+	fmt.Printf("go build cache: %s is over the %s limit, deleting %s (%s)\n", gb(size), gb(limit), dir, gb(size))
 	if err := clean(); err != nil {
 		return fmt.Errorf("failed to clean the go build cache: %w", err)
 	}

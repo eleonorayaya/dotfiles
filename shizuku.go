@@ -401,8 +401,26 @@ func (b *Builder) diffEnv(profile Profile, outDir string) (*app.GenerateResult, 
 	return envResult, envChanged, nil
 }
 
+func installStep(named app.Named, appCtx *app.Context) func() error {
+	if installer, ok := named.(app.Installer); ok {
+		return func() error { return installer.Install(appCtx) }
+	}
+	return nil
+}
+
+func cleanStep(named app.Named, appCtx *app.Context) func() error {
+	if cleaner, ok := named.(app.Cleaner); ok {
+		return func() error { return cleaner.Clean(appCtx) }
+	}
+	return nil
+}
+
 func (b *Builder) Install(ctx context.Context, only ...string) error {
-	return b.runInstallers("install", only)
+	return b.runApps("install", only, installStep)
+}
+
+func (b *Builder) Clean(ctx context.Context, only ...string) error {
+	return b.runApps("clean", only, cleanStep)
 }
 
 func (b *Builder) Upgrade(ctx context.Context, only ...string) error {
@@ -410,10 +428,10 @@ func (b *Builder) Upgrade(ctx context.Context, only ...string) error {
 		return fmt.Errorf("failed to enable upgrade mode: %w", err)
 	}
 	defer pkg.SetUpgrade(false)
-	return b.runInstallers("upgrade", only)
+	return b.runApps("upgrade", only, installStep)
 }
 
-func (b *Builder) runInstallers(verb string, only []string) error {
+func (b *Builder) runApps(verb string, only []string, step func(app.Named, *app.Context) func() error) error {
 	outDir, err := b.resolveOutDir()
 	if err != nil {
 		return err
@@ -444,15 +462,15 @@ func (b *Builder) runInstallers(verb string, only []string) error {
 		if len(only) > 0 && !slices.Contains(only, named.Name()) {
 			return nil
 		}
-		installer, ok := named.(app.Installer)
-		if !ok {
+		run := step(named, appCtx)
+		if run == nil {
 			return nil
 		}
-		slog.Info("running "+verb+" for app dependencies", "appName", named.Name())
-		if err := installer.Install(appCtx); err != nil {
+		slog.Info("running "+verb, "appName", named.Name())
+		if err := run(); err != nil {
 			return fmt.Errorf("failed to %s %s: %w", verb, named.Name(), err)
 		}
-		slog.Info("app dependencies "+verb+" complete", "appName", named.Name())
+		slog.Info(verb+" complete", "appName", named.Name())
 		return nil
 	}
 
