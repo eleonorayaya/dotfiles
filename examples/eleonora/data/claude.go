@@ -2,6 +2,7 @@ package data
 
 import (
 	_ "embed"
+	"maps"
 	"slices"
 	"strings"
 
@@ -16,6 +17,10 @@ func PersonalClaudeOptions() claude.Options {
 	opts := ClaudeOptions()
 	opts.DisableClaudeAiConnectors = true
 	opts.UserMcpServers = McpServers()
+	opts.AutoMode = personalAutoModeRules()
+	opts.Env = maps.Clone(opts.Env)
+	opts.Env["GIT_WORKFLOWS_MERGE_REPO"] = "mole-squad/utena"
+	opts.Env["GIT_WORKFLOWS_MERGE_CWD"] = "~/utena/workspaces/orchestration"
 	return opts
 }
 
