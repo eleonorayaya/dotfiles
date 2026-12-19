@@ -32,8 +32,16 @@ func TestAutoModeRulesCoverWorkspaceCheckouts(t *testing.T) {
 			t.Errorf("allow rules missing %q", want)
 		}
 	}
+	for _, want := range []string{"In eleonorayaya/utena, the facilitator session (working directory ~/utena/workspaces/orchestration) may merge a reviewed non-draft pull request into dev. No agent merges a pull request. Only the user merges into main."} {
+		if !slices.Contains(rules.Allow, want) {
+			t.Errorf("allow rules missing %q", want)
+		}
+	}
+	if strings.Contains(allow+strings.Join(rules.SoftDeny, "\n"), "into next") {
+		t.Error("rules still mention merging into next")
+	}
 	deny := strings.Join(rules.SoftDeny, "\n")
-	for _, want := range []string{"--force,", "main or next", "Pushing tags", "Deleting a remote branch"} {
+	for _, want := range []string{"--force,", "main or dev", "Pushing tags", "Deleting a remote branch"} {
 		if !strings.Contains(deny, want) {
 			t.Errorf("soft_deny rules missing %q", want)
 		}
