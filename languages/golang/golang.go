@@ -41,6 +41,10 @@ func (a *App) Install(ctx *app.Context) error {
 	return nil
 }
 
+func (a *App) Clean(ctx *app.Context) error {
+	return trimGoBuildCache()
+}
+
 func (a *App) AgentConfig() app.AgentConfig {
 	return app.AgentConfig{
 		DefaultOffPlugins: []string{
