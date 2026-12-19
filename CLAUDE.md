@@ -40,6 +40,10 @@ The builder collects every enabled app's `AgentConfig()` into a `SyncContext` be
 
 `AgentConfig.SafeBashCommands` lists the commands the owner accepts running unprompted in an agent with no sandbox: read-only commands, `task build|test|lint|fmt` (they run the Taskfile), and utena's day-to-day commands that change only utena's state (`agent send`, `work note|tag|close|new|take|release`). Adding one is a permission decision, reviewed through the pinned test in `examples/eleonora/data`. `AllowedBashCommands` is what Claude takes in addition (it is not enforced as sandbox-only there: `coder` has no sandbox); `agents/opencode` never reads it, so a new `AllowedBashCommands` entry asks in OpenCode until it moves to Safe. `agents/opencode` renders Safe as allows into `~/.config/opencode/opencode.jsonc` (`PREFIX:*` becomes `PREFIX *`), `SandboxExcludedCommands` as asks before them, so a Safe entry beats a matching exclusion (that is how `utena *` leaves Claude's sandbox yet its Safe subset is allowed), and `Options.DeniedBashCommands` as denies, last, because OpenCode applies rules in file order and the last match wins. The secret patterns for read and edit and the guard asks (redirects, `--output`, `--watch`, `gh * -w*`, ...) are OpenCode-only and live in `contents/opencode.jsonc.tmpl`. `data/permissions.go` holds the deny list both agents use. The homelab provider holds `{env:...}` placeholders only, never values.
 
+## Go Build Cache
+
+The `golang` app's `Install()` (so `install` and `upgrade`) runs `go clean -cache` when `go env GOCACHE` holds more than `cacheLimitBytes` (20 GB, in `languages/golang/cache.go`). Go itself only drops entries unused for 5 days, which let many agent checkouts fill the disk. There is no timer: the cache is only trimmed when one of those commands runs.
+
 ## Installing Packages
 
 Use `pkg.Install(pkg.Spec{...})` in an app's `Install()`. A spec lists every source; the first that applies wins (brew on macOS; apt, then GitHub release on Linux):

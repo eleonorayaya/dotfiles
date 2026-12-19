@@ -38,7 +38,7 @@ func (a *App) Install(ctx *app.Context) error {
 		slog.Debug("gopls installed successfully")
 	}
 
-	return nil
+	return trimGoBuildCache()
 }
 
 func (a *App) AgentConfig() app.AgentConfig {
