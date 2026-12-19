@@ -32,8 +32,22 @@ func TestAutoModeRulesCoverWorkspaceCheckouts(t *testing.T) {
 			t.Errorf("allow rules missing %q", want)
 		}
 	}
+	for _, want := range []string{"~/utena/workspaces/orchestration", "gh pr merge NUMBER", "--squash or --merge", "--match-head-commit SHA", "base is dev", "--admin, --auto, --delete-branch, gh api merge calls", "self-approval"} {
+		if !strings.Contains(allow, want) {
+			t.Errorf("allow rules missing %q", want)
+		}
+	}
+	if strings.Contains(allow, "No agent merges") || strings.Contains(allow, "into next") {
+		t.Error("allow rules carry a prohibition or a next merge")
+	}
+	if !strings.Contains(strings.Join(rules.Environment, "\n"), "master, next, dev,") {
+		t.Error("next is not a protected branch")
+	}
+	if !slices.Contains(rules.SoftDeny, "Merging any pull request by any route, unless the user names that exact merge or it is the facilitator merge into dev the allow rules permit.") {
+		t.Error("soft_deny missing the any-merge rule")
+	}
 	deny := strings.Join(rules.SoftDeny, "\n")
-	for _, want := range []string{"--force,", "main or next", "Pushing tags", "Deleting a remote branch"} {
+	for _, want := range []string{"--force,", "main or dev", "Pushing tags", "Deleting a remote branch"} {
 		if !strings.Contains(deny, want) {
 			t.Errorf("soft_deny rules missing %q", want)
 		}
