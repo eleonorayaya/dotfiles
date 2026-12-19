@@ -124,6 +124,17 @@ func (b *Builder) Command() *cobra.Command {
 		},
 	}
 
+	cleanCmd := &cobra.Command{
+		Use:   "clean [app...]",
+		Short: "Delete caches and temp files that have grown too large (prints what it deletes and its size)",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if err := b.resolveProfile(); err != nil {
+				return err
+			}
+			return b.Clean(context.Background(), args...)
+		},
+	}
+
 	listCmd := &cobra.Command{
 		Use:   "list",
 		Short: "List apps active in the current profile",
@@ -149,7 +160,7 @@ func (b *Builder) Command() *cobra.Command {
 		},
 	}
 
-	root.AddCommand(syncCmd, diffCmd, installCmd, upgradeCmd, listCmd, configCmd())
+	root.AddCommand(syncCmd, diffCmd, installCmd, upgradeCmd, cleanCmd, listCmd, configCmd())
 	return root
 }
 

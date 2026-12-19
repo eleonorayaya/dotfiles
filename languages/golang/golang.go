@@ -38,6 +38,10 @@ func (a *App) Install(ctx *app.Context) error {
 		slog.Debug("gopls installed successfully")
 	}
 
+	return nil
+}
+
+func (a *App) Clean(ctx *app.Context) error {
 	return trimGoBuildCache()
 }
 
