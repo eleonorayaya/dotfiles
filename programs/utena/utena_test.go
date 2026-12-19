@@ -820,7 +820,7 @@ func TestAgentConfigAllowsTheServerHostFromTheServerURL(t *testing.T) {
 func TestAgentConfigRegistersTheUtenaPluginFromNext(t *testing.T) {
 	cfg := New(Options{}).AgentConfig()
 
-	want := map[string]app.Marketplace{"utena": {Repo: "eleonorayaya/utena", Ref: "main"}}
+	want := map[string]app.Marketplace{"utena": {Repo: "mole-squad/utena", Ref: "main"}}
 	if !reflect.DeepEqual(cfg.Marketplaces, want) {
 		t.Errorf("Marketplaces = %v, want %v", cfg.Marketplaces, want)
 	}

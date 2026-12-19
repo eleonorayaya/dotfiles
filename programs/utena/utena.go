@@ -26,7 +26,7 @@ import (
 var contents embed.FS
 
 const (
-	repoURL  = "https://github.com/eleonorayaya/utena"
+	repoURL  = "https://github.com/mole-squad/utena"
 	branch   = "main"
 	cloneDir = ".local/src/utena"
 
@@ -73,7 +73,7 @@ func (a *App) Name() string {
 func (a *App) AgentConfig() app.AgentConfig {
 	return app.AgentConfig{
 		Marketplaces: map[string]app.Marketplace{
-			"utena": {Repo: "eleonorayaya/utena", Ref: "main"},
+			"utena": {Repo: "mole-squad/utena", Ref: "main"},
 		},
 		Plugins:                 []string{"utena@utena"},
 		SandboxExcludedCommands: []string{"utena *"},
