@@ -1,12 +1,18 @@
 package data
 
 import (
+	_ "embed"
+
 	"github.com/mole-squad/shizuku/app"
 	"github.com/mole-squad/shizuku/programs/terminal"
 )
 
+//go:embed ohmyposh.json.tmpl
+var ohMyPosh string
+
 func TerminalOptions() terminal.Options {
 	return terminal.Options{
+		OhMyPosh: ohMyPosh,
 		Aliases: []app.Alias{
 			{Name: "gsu", Command: "git status -uno"},
 			{Name: "gittouch", Command: "git pull --rebase && git commit -m 'touch' --allow-empty && git push"},

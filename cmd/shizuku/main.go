@@ -7,6 +7,7 @@ import (
 	"os/exec"
 
 	"github.com/eleonorayaya/dotfiles/internal/data"
+	logo "github.com/eleonorayaya/dotfiles/internal/fastfetch"
 	"github.com/eleonorayaya/dotfiles/internal/wallpaper"
 	shizuku "github.com/mole-squad/shizuku"
 	"github.com/mole-squad/shizuku/agents/claude"
@@ -88,7 +89,7 @@ func main() {
 		shizuku.WithPrograms(
 			git.New(data.GitOptions()),
 			terminal.New(data.TerminalOptions()),
-			helix.New(helix.Options{}),
+			helix.New(data.HelixOptions(false)),
 			bat.New(),
 			lsd.New(),
 		),
@@ -109,15 +110,15 @@ func main() {
 				terminal.New(data.DesktopTerminalOptions()),
 				desktoppr.New(desktoppr.Options{Wallpaper: wallpaper.Default, Files: wallpaper.Files}),
 				dock.New(),
-				fastfetch.New(),
-				glow.New(),
-				helix.New(helix.Options{Steel: true}),
+				fastfetch.New(fastfetch.Options{Logo: logo.Logo()}),
+				glow.New(data.GlowOptions()),
+				helix.New(data.HelixOptions(true)),
 				jankyborders.New(),
-				kubernetes.New(),
+				kubernetes.New(data.KubernetesOptions()),
 				notion.New(notion.Options{DisableClaudeMCP: true}),
-				rex.New(),
+				rex.New(data.RexOptions()),
 				sfsymbols.New(),
-				sketchybar.New(sketchybar.Options{}),
+				sketchybar.New(data.SketchybarOptions()),
 				terminalbrowser.New(),
 				terraform.New(),
 				utena.New(utena.Options{}),
@@ -138,7 +139,7 @@ func main() {
 				chrome.New(),
 				datadog.New(),
 				mise.New(),
-				sketchybar.New(sketchybar.Options{Badges: []string{"Mail", "Slack"}}),
+				sketchybar.New(data.SketchybarOptions("Mail", "Slack")),
 				utena.New(utena.Options{ServerURL: "http://127.0.0.1:8484", SQLite: "~/utena/record.db"}),
 			),
 		),
@@ -154,7 +155,7 @@ func main() {
 				protonvpn.New(),
 				vesktop.New(),
 				notion.New(notion.Options{DisableClaudeMCP: false}),
-				sketchybar.New(sketchybar.Options{Badges: []string{"Proton Mail", "Vesktop"}}),
+				sketchybar.New(data.SketchybarOptions("Proton Mail", "Vesktop")),
 				utena.New(utena.Options{ServerURL: os.Getenv("UTENA_SERVER_URL")}),
 			),
 			shizuku.WithAgents(

@@ -4,6 +4,19 @@ import "github.com/mole-squad/shizuku/programs/aerospace"
 
 func AerospaceOptions() aerospace.Options {
 	return aerospace.Options{
+		Keys: []aerospace.WorkspaceKey{
+			{Key: "q", Workspace: "1", FocusFollows: true},
+			{Key: "w", Workspace: "2", FocusFollows: true},
+			{Key: "e", Workspace: "3", FocusFollows: true},
+			{Key: "r", Workspace: "4", FocusFollows: true},
+			{Key: "u", Workspace: "5", FocusFollows: true},
+			{Key: "i", Workspace: "6", FocusFollows: true},
+			{Key: "o", Workspace: "7", FocusFollows: true},
+			{Key: "p", Workspace: "8", FocusFollows: true},
+			{Key: "b", Workspace: "P"},
+		},
+		TermWorkspace: "T",
+		TermMoveKey:   "t",
 		Workspaces: []aerospace.AppWorkspace{
 			{AppID: "com.superlogical.rex", Workspace: "T", FocusFollows: true},
 			{AppID: "com.apple.finder", Workspace: "1"},
