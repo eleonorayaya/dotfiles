@@ -4,6 +4,11 @@ import "github.com/mole-squad/shizuku/programs/git"
 
 func GitOptions() git.Options {
 	return git.Options{
+		GlobalIgnores: []string{
+			".worktrees/",
+			".claude/settings.local.json",
+			"**/.claude/settings.local.json",
+		},
 		Identities: []git.Identity{{
 			Name:  "personal",
 			Email: "dev@tennyson.io",
