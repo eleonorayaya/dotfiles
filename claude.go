@@ -125,7 +125,7 @@ func mcpServers() map[string]map[string]any {
 	return map[string]map[string]any{
 		"homeassistant": {
 			"type": "http",
-			"url":  "https://homeassistant.home.tennyson.io/api/hass_mcp",
+			"url":  "https://${HOMEASSISTANT_HOST}/api/hass_mcp",
 			"headers": map[string]any{
 				"Authorization": "Bearer ${HOMEASSISTANT_TOKEN}",
 			},
