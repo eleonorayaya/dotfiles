@@ -1,52 +1,44 @@
 version: '3'
 
 vars:
-  GO_SOURCES: '{agents,programs,languages,examples,app,config,util,pkg,styles,cmd}/**/*.go'
-  MAIN: examples/eleonora/main.go
+  MAIN: ./cmd/shizuku
 
 tasks:
   build:
     sources:
-      - "{{.GO_SOURCES}}"
-      - "*.go"
-      - "{agents,programs,languages}/**/contents/**/*"
+      - "**/*.go"
+      - "internal/wallpaper/contents/*"
+      - go.mod
+      - go.sum
     generates:
       - out/shizuku
     cmds:
       - go build -o out/shizuku {{.MAIN}}
   build:linux:
     sources:
-      - "{{.GO_SOURCES}}"
-      - "*.go"
+      - "**/*.go"
+      - go.mod
+      - go.sum
     generates:
       - out/shizuku-linux-amd64
       - out/shizuku-linux-arm64
     cmds:
       - GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -o out/shizuku-linux-amd64 {{.MAIN}}
       - GOOS=linux GOARCH=arm64 CGO_ENABLED=0 go build -o out/shizuku-linux-arm64 {{.MAIN}}
-  configmax:
-    watch: true
-    sources:
-      - "{agents,programs,languages}/**/*"
-    cmds:
-      - go run {{.MAIN}} sync
   run:
     cmds:
       - go run {{.MAIN}} {{.CLI_ARGS}}
-  theme:import:
-    desc: Convert iTerm2 .itermcolors files or URLs into shizuku themes
-    cmds:
-      - go run ./cmd/itermtheme {{.CLI_ARGS}}
   lint:
     sources:
-      - "{{.GO_SOURCES}}"
-      - "*.go"
+      - "**/*.go"
     cmds:
       - go fmt ./...
+      - go vet ./...
   test:
     sources:
-      - "{{.GO_SOURCES}}"
-      - "*.go"
+      - "**/*.go"
+      - go.mod
+      - go.sum
     cmds:
       - go test {{.CLI_ARGS}} ./...
   install:

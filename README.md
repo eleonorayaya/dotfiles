@@ -1,10 +1,25 @@
-# Shizuku
+# Dotfiles
 
-A Go-based configuration management tool for dotfiles.
+Eleonora's dotfiles. The tool that generates and syncs them is [shizuku](https://github.com/mole-squad/shizuku), a Go library; this repo is its consumer: it picks the apps, supplies the personal data, and builds the `shizuku` binary.
 
-## Overview
+## Layout
 
-Shizuku manages application configurations by generating files from templates, downloading remote resources, and syncing everything to the appropriate destinations.
+- `cmd/shizuku`: the entry point. Builds a `shizuku.Builder` with the apps for each profile (base, `coder`, `desktop`, `work`, `personal`).
+- `internal/data`: personal data fed to the apps (Claude and OpenCode options, git identities, aerospace workspaces, terminal aliases, MCP servers, permissions).
+- `internal/wallpaper`: the wallpaper images embedded in the binary.
+- `install.sh`: bootstraps a Linux workspace from the latest release.
+- `.goreleaser.yaml`, `.github/workflows`: CI on pull requests and `main`, and the release that publishes the binary.
+
+## Development
+
+```sh
+task build
+task test
+task lint
+task run -- diff -p personal
+```
+
+`task run -- sync` applies the generated files to the machine.
 
 ## Servers
 
@@ -17,6 +32,6 @@ curl -fsSL https://github.com/eleonorayaya/dotfiles/releases/latest/download/shi
 ~/.local/bin/shizuku install && ~/.local/bin/shizuku sync
 ```
 
-Update shizuku later with `shizuku update` (downloads the latest release when there is no source checkout), and upgrade installed packages with `shizuku upgrade`.
+Update later with `shizuku update` (downloads the latest release when there is no source checkout), and upgrade installed packages with `shizuku upgrade`.
 
 On a desktop, set a profile: `shizuku config set profile personal` (or `work`). Both extend the `desktop` profile.
