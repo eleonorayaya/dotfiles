@@ -1,4 +1,4 @@
-package data
+package main
 
 import "github.com/mole-squad/shizuku/programs/aerospace"
 
@@ -60,7 +60,7 @@ func termMode() aerospace.Mode {
 	}
 }
 
-func AerospaceOptions() aerospace.Options {
+func aerospaceOptions() aerospace.Options {
 	return aerospace.Options{
 		Keys: workspaceKeys,
 		Bindings: []aerospace.Binding{

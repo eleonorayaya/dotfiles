@@ -1,4 +1,4 @@
-package data
+package main
 
 import (
 	_ "embed"
@@ -7,20 +7,21 @@ import (
 
 	"github.com/mole-squad/shizuku/agents/claude"
 	"github.com/mole-squad/shizuku/app"
+	"github.com/mole-squad/shizuku/styles"
 )
 
-//go:embed claude-global.md
+//go:embed assets/claude-global.md
 var claudeMD string
 
-func PersonalClaudeOptions() claude.Options {
-	opts := ClaudeOptions()
+func personalClaudeOptions() claude.Options {
+	opts := claudeOptions()
 	opts.DisableClaudeAiConnectors = true
-	opts.UserMcpServers = McpServers()
+	opts.UserMcpServers = mcpServers()
 	return opts
 }
 
-func CoderClaudeOptions() claude.Options {
-	opts := ClaudeOptions()
+func coderClaudeOptions() claude.Options {
+	opts := claudeOptions()
 	opts.Remote = true
 	opts.GlobalConfig = nil
 	opts.TrustedDirectories = nil
@@ -32,7 +33,7 @@ func CoderClaudeOptions() claude.Options {
 	return opts
 }
 
-func ClaudeOptions() claude.Options {
+func claudeOptions() claude.Options {
 	autoCompactEnabled := true
 	return claude.Options{
 		ClaudeMD: claudeMD,
@@ -47,7 +48,7 @@ func ClaudeOptions() claude.Options {
 			"bubbletea-tui@eleonorayaya-claude-code",
 		},
 		Mods: []app.Mod{
-			PillFooter(),
+			pillFooter(),
 		},
 		Env: map[string]string{
 			"CLAUDE_CODE_DISABLE_ADAPTIVE_THINKING": "1",
@@ -113,4 +114,65 @@ func ClaudeOptions() claude.Options {
 			"anthropic-skills:xlsx":              "off",
 		},
 	}
+}
+
+var deniedBashCommands = []string{
+	"aws",
+	"aws:*",
+}
+
+func mcpServers() map[string]map[string]any {
+	return map[string]map[string]any{
+		"homeassistant": {
+			"type": "http",
+			"url":  "https://homelab-host.invalid/api/hass_mcp",
+			"headers": map[string]any{
+				"Authorization": "Bearer ${HOMEASSISTANT_TOKEN}",
+			},
+		},
+		"finance": {
+			"type": "http",
+			"url":  "https://${SURE_HOST}/mcp",
+		},
+		"zoo": {
+			"type":    "stdio",
+			"command": "uvx",
+			"args":    []string{"zoo-mcp"},
+		},
+		"bambuddy-local": {
+			"type":    "stdio",
+			"command": "uvx",
+			"args":    []string{"--with", "mcp==1.30.0", "bambuddy-mcp@0.2.0"},
+			"env": map[string]any{
+				"BAMBUDDY_URL":     "${BAMBUDDY_URL}",
+				"BAMBUDDY_API_KEY": "${BAMBUDDY_API_KEY}",
+			},
+		},
+	}
+}
+
+func pillFooter() app.Mod {
+	return app.Mod{
+		Name:         "pill-footer",
+		Marketplace:  "eleonorayaya-claude-code",
+		Repo:         "eleonorayaya/claude-plugins",
+		ThemeOptions: pillFooterThemeOptions,
+	}
+}
+
+func pillFooterThemeOptions(theme styles.Theme) map[string]any {
+	c := theme.Colors
+	colors := map[string]string{
+		"modelText":       c.TextOnSurface,
+		"heartColor":      c.PrimaryVariant,
+		"emptyHeartColor": c.SurfaceBorder,
+		"separatorColor":  c.TextOnSurfaceMuted,
+	}
+	options := map[string]any{}
+	for key, color := range colors {
+		if color != "" {
+			options[key] = color
+		}
+	}
+	return options
 }
