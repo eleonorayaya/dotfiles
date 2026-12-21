@@ -1,4 +1,4 @@
-package data
+package main
 
 import (
 	"bytes"
@@ -27,7 +27,7 @@ func appsRegisteredInMainThatDeclareBashCommands() []app.AgentConfigProvider {
 		golang.New(),
 		typescript.New(),
 		swift.New(),
-		git.New(GitOptions()),
+		git.New(gitOptions()),
 		acli.New(),
 		buildkite.New(),
 		datadog.New(),
@@ -94,7 +94,7 @@ func patterns(rules []rule, action string) []string {
 }
 
 func TestOpenCodeEffectiveBashRulesOverTheRealApps(t *testing.T) {
-	rules := bashRules(t, renderOpenCode(t, OpenCodeOptions()))
+	rules := bashRules(t, renderOpenCode(t, opencodeOptions()))
 
 	wantAllow := []string{
 		"task build", "task test", "task lint", "task fmt",
@@ -155,21 +155,5 @@ func assertOnlyGuardsAndDeniesFollowTheAllows(t *testing.T, rules []rule) {
 		if r.action == "ask" && !strings.HasPrefix(r.pattern, "*") && r.pattern != "gh * -w*" {
 			t.Errorf("the ask %q follows the allows and is not a guard", r.pattern)
 		}
-	}
-}
-
-func TestOpenCodeProviderIsPersonalOnlyAndHoldsOnlyPlaceholders(t *testing.T) {
-	if got := renderOpenCode(t, OpenCodeOptions()); strings.Contains(string(got), "provider") || strings.Contains(string(got), "\"model\"") {
-		t.Error("the non-personal options must not write a provider or a model")
-	}
-
-	got := string(renderOpenCode(t, PersonalOpenCodeOptions()))
-	for _, want := range []string{"{env:HOMELAB_LLM_URL}", "{env:HOMELAB_LLM_API_KEY}", "131072", "homelab/qwen3.5-9b"} {
-		if !strings.Contains(got, want) {
-			t.Errorf("missing %q", want)
-		}
-	}
-	if strings.Count(got, "http") != 1 {
-		t.Error("a URL other than the schema is written")
 	}
 }

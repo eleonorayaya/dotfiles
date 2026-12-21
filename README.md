@@ -4,14 +4,15 @@ Eleonora's dotfiles. The tool that generates and syncs them is [shizuku](https:/
 
 ## Layout
 
-- `cmd/shizuku`: the entry point. Builds a `shizuku.Builder` with the apps for each profile (base, `coder`, `desktop`, `work`, `personal`).
-- `internal/data`: personal data fed to the apps (Claude and OpenCode options, git identities, aerospace workspaces, terminal aliases, MCP servers, permissions).
-- `internal/wallpaper`: the wallpaper images embedded in the binary.
+- `main.go`: the entry point (one `package main` at the repo root, so `go install github.com/eleonorayaya/dotfiles@latest` works) and the `update` command.
+- `profiles.go`: which apps each profile (base, `coder`, `desktop`, `work`, `personal`) gets, and how they differ.
+- `<app>.go` (`aerospace.go`, `claude.go`, `opencode.go`, `git.go`, `terminal.go`, `rex.go`, `k9s.go`, `sketchybar.go`, `helix.go`, `glow.go`, `fastfetch.go`, `wallpaper.go`): that app's personal options. `claude.go` also holds the MCP servers and the deny list; `automode.go` the auto mode rules.
+- `assets/`: wallpapers, the fastfetch logo and the global `claude-global.md`.
 - `install.sh`: bootstraps a Linux workspace from the latest release.
 - `.goreleaser.yaml`, `.github/workflows`: CI on pull requests and `main`, and the release that publishes the binary.
 - `.claude/skills/claude-config`: how to change the Claude settings this repo generates.
 
-To add or change an app, edit the shizuku repo and bump the module here (`go get github.com/mole-squad/shizuku@main`); personal values go in `internal/data`.
+To add or change an app, edit the shizuku repo and bump the module here (`go get github.com/mole-squad/shizuku@main`); personal values go in the app's file here.
 
 ## Development
 

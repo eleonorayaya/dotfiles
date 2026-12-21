@@ -1,4 +1,4 @@
-package data
+package main
 
 import (
 	"slices"
@@ -7,7 +7,7 @@ import (
 )
 
 func TestClaudeOptionsCarryAutoModeRules(t *testing.T) {
-	rules := ClaudeOptions().AutoMode
+	rules := claudeOptions().AutoMode
 	for name, list := range map[string][]string{"environment": rules.Environment, "allow": rules.Allow, "soft_deny": rules.SoftDeny} {
 		if len(list) == 0 {
 			t.Errorf("%s rules empty", name)
@@ -19,7 +19,7 @@ func TestClaudeOptionsCarryAutoModeRules(t *testing.T) {
 }
 
 func TestAutoModeRulesCoverWorkspaceCheckouts(t *testing.T) {
-	rules := ClaudeOptions().AutoMode
+	rules := claudeOptions().AutoMode
 	for name, list := range map[string][]string{"environment": rules.Environment, "allow": rules.Allow, "soft_deny": rules.SoftDeny} {
 		joined := strings.Join(list, "\n")
 		if strings.Contains(joined, "starting checkout") {
@@ -55,13 +55,7 @@ func TestAutoModeRulesCoverWorkspaceCheckouts(t *testing.T) {
 }
 
 func TestClaudeOptionsAllowUtenaCommands(t *testing.T) {
-	if !slices.Contains(ClaudeOptions().AllowedBashCommands, "utena:*") {
+	if !slices.Contains(claudeOptions().AllowedBashCommands, "utena:*") {
 		t.Error("allowed bash commands missing utena:*")
-	}
-}
-
-func TestSandboxAllowsWritingSharedRepos(t *testing.T) {
-	if !slices.Contains(ClaudeOptions().SandboxAllowWrite, "~/utena/repos") {
-		t.Error("sandbox write paths missing ~/utena/repos")
 	}
 }

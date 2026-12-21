@@ -4,7 +4,7 @@ project_name: shizuku
 
 builds:
   - id: shizuku
-    main: ./cmd/shizuku
+    main: .
     binary: shizuku
     env:
       - CGO_ENABLED=0
