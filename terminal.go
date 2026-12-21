@@ -1,11 +1,11 @@
-package data
+package main
 
 import (
 	"github.com/mole-squad/shizuku/app"
 	"github.com/mole-squad/shizuku/programs/terminal"
 )
 
-func TerminalOptions() terminal.Options {
+func terminalOptions() terminal.Options {
 	return terminal.Options{
 		Prompt: terminal.PromptOptions{FolderIcon: true, GitStatus: true, RootIndicator: true},
 		Aliases: []app.Alias{
@@ -17,8 +17,8 @@ func TerminalOptions() terminal.Options {
 	}
 }
 
-func DesktopTerminalOptions() terminal.Options {
-	opts := TerminalOptions()
+func desktopTerminalOptions() terminal.Options {
+	opts := terminalOptions()
 	opts.Aliases = append(opts.Aliases,
 		app.Alias{Name: "md", Command: "glow"},
 		app.Alias{Name: "tf", Command: "tofu"},

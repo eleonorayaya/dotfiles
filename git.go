@@ -1,8 +1,8 @@
-package data
+package main
 
 import "github.com/mole-squad/shizuku/programs/git"
 
-func GitOptions() git.Options {
+func gitOptions() git.Options {
 	return git.Options{
 		GlobalIgnores: []string{
 			".worktrees/",

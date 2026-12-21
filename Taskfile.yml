@@ -1,13 +1,13 @@
 version: '3'
 
 vars:
-  MAIN: ./cmd/shizuku
+  MAIN: .
 
 tasks:
   build:
     sources:
       - "**/*.go"
-      - "internal/wallpaper/contents/*"
+      - "assets/**/*"
       - go.mod
       - go.sum
     generates:

@@ -1,14 +1,6 @@
 package main
 
 import (
-	"fmt"
-	"log/slog"
-	"os"
-	"os/exec"
-
-	"github.com/eleonorayaya/dotfiles/internal/data"
-	logo "github.com/eleonorayaya/dotfiles/internal/fastfetch"
-	"github.com/eleonorayaya/dotfiles/internal/wallpaper"
 	shizuku "github.com/mole-squad/shizuku"
 	"github.com/mole-squad/shizuku/agents/claude"
 	"github.com/mole-squad/shizuku/agents/opencode"
@@ -19,7 +11,6 @@ import (
 	"github.com/mole-squad/shizuku/languages/swift"
 	"github.com/mole-squad/shizuku/languages/typescript"
 	"github.com/mole-squad/shizuku/languages/zig"
-	"github.com/mole-squad/shizuku/pkg"
 	"github.com/mole-squad/shizuku/programs/acli"
 	"github.com/mole-squad/shizuku/programs/aerospace"
 	"github.com/mole-squad/shizuku/programs/bat"
@@ -50,14 +41,10 @@ import (
 	"github.com/mole-squad/shizuku/programs/vesktop"
 	"github.com/mole-squad/shizuku/styles"
 	"github.com/mole-squad/shizuku/styles/themes"
-	"github.com/mole-squad/shizuku/util"
-	"github.com/spf13/cobra"
+	"os"
 )
 
-const (
-	sourceDir   = "~/.local/src/shizuku"
-	releaseRepo = "eleonorayaya/dotfiles"
-)
+const themeName = "monade"
 
 var (
 	desktopGaps = styles.Gaps{
@@ -78,8 +65,8 @@ var (
 	}
 )
 
-func main() {
-	cmd := shizuku.New(
+func newShizuku() *shizuku.Builder {
+	return shizuku.New(
 		shizuku.WithStyles(styles.New(
 			styles.WithTheme(themes.Moonblast),
 			styles.WithWindowOpacity(90),
@@ -87,15 +74,15 @@ func main() {
 			styles.WithGapOverride("built-in retina", laptopGaps),
 		)),
 		shizuku.WithPrograms(
-			git.New(data.GitOptions()),
-			terminal.New(data.TerminalOptions()),
-			helix.New(data.HelixOptions(false)),
+			git.New(gitOptions()),
+			terminal.New(terminalOptions()),
+			helix.New(helixOptions(false)),
 			bat.New(),
 			lsd.New(),
 		),
 		shizuku.WithProfile("coder",
 			shizuku.WithAgents(
-				claude.New(data.CoderClaudeOptions()),
+				claude.New(coderClaudeOptions()),
 			),
 		),
 		shizuku.WithProfile("desktop",
@@ -106,26 +93,26 @@ func main() {
 				typescript.New(),
 			),
 			shizuku.WithPrograms(
-				aerospace.New(data.AerospaceOptions()),
-				terminal.New(data.DesktopTerminalOptions()),
-				desktoppr.New(desktoppr.Options{Wallpaper: wallpaper.Default, Files: wallpaper.Files}),
+				aerospace.New(aerospaceOptions()),
+				terminal.New(desktopTerminalOptions()),
+				desktoppr.New(wallpaperOptions()),
 				dock.New(),
-				fastfetch.New(fastfetch.Options{Logo: logo.Logo()}),
-				glow.New(data.GlowOptions()),
-				helix.New(data.HelixOptions(true)),
+				fastfetch.New(fastfetchOptions()),
+				glow.New(glowOptions()),
+				helix.New(helixOptions(true)),
 				jankyborders.New(),
-				kubernetes.New(data.KubernetesOptions()),
+				kubernetes.New(k9sOptions()),
 				notion.New(notion.Options{DisableClaudeMCP: true}),
-				rex.New(data.RexOptions()),
+				rex.New(rexOptions()),
 				sfsymbols.New(),
-				sketchybar.New(data.SketchybarOptions()),
+				sketchybar.New(sketchybarOptions()),
 				terminalbrowser.New(),
 				terraform.New(),
 				utena.New(utena.Options{}),
 			),
 			shizuku.WithAgents(
-				claude.New(data.ClaudeOptions()),
-				opencode.New(data.OpenCodeOptions()),
+				claude.New(claudeOptions()),
+				opencode.New(opencodeOptions()),
 			),
 		),
 		shizuku.WithProfile("work",
@@ -139,7 +126,7 @@ func main() {
 				chrome.New(),
 				datadog.New(),
 				mise.New(),
-				sketchybar.New(data.SketchybarOptions("Mail", "Slack")),
+				sketchybar.New(sketchybarOptions("Mail", "Slack")),
 				utena.New(utena.Options{ServerURL: "http://127.0.0.1:8484", SQLite: "~/utena/record.db"}),
 			),
 		),
@@ -155,77 +142,13 @@ func main() {
 				protonvpn.New(),
 				vesktop.New(),
 				notion.New(notion.Options{DisableClaudeMCP: false}),
-				sketchybar.New(data.SketchybarOptions("Proton Mail", "Vesktop")),
+				sketchybar.New(sketchybarOptions("Proton Mail", "Vesktop")),
 				utena.New(utena.Options{ServerURL: os.Getenv("UTENA_SERVER_URL")}),
 			),
 			shizuku.WithAgents(
-				claude.New(data.PersonalClaudeOptions()),
-				opencode.New(data.PersonalOpenCodeOptions()),
+				claude.New(personalClaudeOptions()),
+				opencode.New(personalOpenCodeOptions()),
 			),
 		),
-	).Command()
-
-	cmd.AddCommand(updateCmd(), sketchybar.Command())
-
-	if err := cmd.Execute(); err != nil {
-		fmt.Println(err)
-		os.Exit(1)
-	}
-}
-
-func updateCmd() *cobra.Command {
-	var (
-		branch      string
-		fromRelease bool
 	)
-
-	cmd := &cobra.Command{
-		Use:   "update",
-		Short: "Update shizuku itself from the source checkout or the latest GitHub release (see 'upgrade' to upgrade packages)",
-		RunE: func(cmd *cobra.Command, args []string) error {
-			repoDir, err := util.NormalizeFilePath(sourceDir)
-			if err != nil {
-				return fmt.Errorf("failed to resolve source directory: %w", err)
-			}
-
-			if _, err := os.Stat(repoDir); fromRelease || os.IsNotExist(err) {
-				slog.Info("updating from latest github release", "repo", releaseRepo)
-				if err := pkg.SelfUpdate(releaseRepo, "shizuku"); err != nil {
-					return fmt.Errorf("failed to update from release: %w", err)
-				}
-				slog.Info("update complete, run 'shizuku install' and 'shizuku sync' to apply changes")
-				return nil
-			}
-
-			slog.Info("pulling latest changes", "branch", branch)
-			if err := runExec(repoDir, "git", "fetch", "origin", branch); err != nil {
-				return fmt.Errorf("failed to fetch: %w", err)
-			}
-			if err := runExec(repoDir, "git", "checkout", branch); err != nil {
-				return fmt.Errorf("failed to checkout branch: %w", err)
-			}
-			if err := runExec(repoDir, "git", "pull", "origin", branch); err != nil {
-				return fmt.Errorf("failed to pull latest changes: %w", err)
-			}
-
-			slog.Info("building and installing shizuku")
-			if err := runExec(repoDir, "task", "install"); err != nil {
-				return fmt.Errorf("failed to build and install: %w", err)
-			}
-
-			slog.Info("update complete, run 'shizuku install' and 'shizuku sync' to apply changes")
-			return nil
-		},
-	}
-	cmd.Flags().StringVarP(&branch, "branch", "b", "main", "Branch to pull from")
-	cmd.Flags().BoolVar(&fromRelease, "from-release", false, "Download the latest release binary instead of building from source")
-	return cmd
-}
-
-func runExec(dir, name string, args ...string) error {
-	cmd := exec.Command(name, args...)
-	cmd.Stdout = os.Stdout
-	cmd.Stderr = os.Stderr
-	cmd.Dir = dir
-	return cmd.Run()
 }

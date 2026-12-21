@@ -9,13 +9,13 @@ The `claude` app in the shizuku library (`agents/claude`) generates `~/.claude/s
 
 | Change | Where |
 |---|---|
-| Always-on plugin, default-off plugin, marketplace, mod | `internal/data/claude.go` (`AlwaysOnPlugins`, `DefaultOffPlugins`, `Marketplaces`, `Mods`) |
-| MCP server (user scope) | `internal/data/mcp.go`, wired through `UserMcpServers` in `PersonalClaudeOptions()` (personal profile only); use `${VAR}` placeholders for secrets |
+| Always-on plugin, default-off plugin, marketplace, mod | `claude.go` (`AlwaysOnPlugins`, `DefaultOffPlugins`, `Marketplaces`, `Mods`) |
+| MCP server (user scope) | `mcpServers()` in `claude.go`, wired through `UserMcpServers` in `personalClaudeOptions()` (personal profile only); use `${VAR}` placeholders for secrets |
 | Plugins, allow rules, sandbox paths that belong to a language or program | that app's `AgentConfig()` in the shizuku repo (e.g. `languages/golang/golang.go`); `Plugins` are enabled, `DefaultOffPlugins` are registered but written as `false` |
-| Allowed / denied Bash commands, tool permissions | `AllowedBashCommands` (`"cmd sub:*"`, wrapped as `Bash(...)`), `AllowedToolPermissions` in `internal/data/claude.go`; `DeniedBashCommands` in `internal/data/permissions.go`; auto mode rules in `internal/data/automode.go`. Permission changes are pinned by tests in `internal/data` |
-| Env vars, default permission mode, advisor model, skill on/off, global config | `Env`, `DefaultMode`, `AdvisorModel`, `SkillOverrides`, `GlobalConfig` in `internal/data/claude.go` |
-| Global CLAUDE.md | `internal/data/claude-global.md` |
-| Profile differences | `PersonalClaudeOptions` / `CoderClaudeOptions` in `internal/data/claude.go` |
+| Allowed / denied Bash commands, tool permissions | `AllowedBashCommands` (`"cmd sub:*"`, wrapped as `Bash(...)`), `AllowedToolPermissions` in `claude.go`; `deniedBashCommands` in `claude.go`; auto mode rules in `automode.go`. Permission changes are pinned by the tests at the repo root |
+| Env vars, default permission mode, advisor model, skill on/off, global config | `Env`, `DefaultMode`, `AdvisorModel`, `SkillOverrides`, `GlobalConfig` in `claude.go` |
+| Global CLAUDE.md | `assets/claude-global.md` |
+| Profile differences | `personalClaudeOptions` / `coderClaudeOptions` in `claude.go` |
 
 ## Removing things
 
