@@ -9,6 +9,9 @@ Eleonora's dotfiles. The tool that generates and syncs them is [shizuku](https:/
 - `internal/wallpaper`: the wallpaper images embedded in the binary.
 - `install.sh`: bootstraps a Linux workspace from the latest release.
 - `.goreleaser.yaml`, `.github/workflows`: CI on pull requests and `main`, and the release that publishes the binary.
+- `.claude/skills/claude-config`: how to change the Claude settings this repo generates.
+
+To add or change an app, edit the shizuku repo and bump the module here (`go get github.com/mole-squad/shizuku@main`); personal values go in `internal/data`.
 
 ## Development
 
