@@ -3,7 +3,7 @@ module github.com/eleonorayaya/dotfiles
 go 1.27.5
 
 require (
-	github.com/mole-squad/shizuku v0.0.0-20261221011043-185de97a9c04
+	github.com/mole-squad/shizuku v0.0.0-20261221013157-b8cdb0210123
 	github.com/spf13/cobra v1.10.2
 )
 
