@@ -29,14 +29,18 @@ jobs:
       - name: Test
         run: go test ./...
 
-      - name: Tag next patch version
+      - name: Tag next version
         run: |
           last=$(git tag --list 'v*' --sort=-v:refname | head -n1)
           if [ -z "$last" ]; then
             next=v0.1.0
           else
             IFS=. read -r major minor patch <<< "${last#v}"
-            next="v${major}.${minor}.$((patch + 1))"
+            if git log -1 --format=%B | grep -qF '#minor'; then
+              next="v${major}.$((minor + 1)).0"
+            else
+              next="v${major}.${minor}.$((patch + 1))"
+            fi
           fi
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
