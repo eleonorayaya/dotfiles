@@ -2,6 +2,9 @@ module github.com/eleonorayaya/dotfiles
 
 go 1.27.5
 
+// Published before the git history was rewritten.
+retract [v0.0.0, v0.1.91]
+
 require (
 	github.com/mole-squad/shizuku v0.1.1
 	github.com/spf13/cobra v1.10.2
