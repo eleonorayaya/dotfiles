@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 This repo is Eleonora's dotfiles. It is a consumer of the shizuku library (`github.com/mole-squad/shizuku`), which holds the apps (languages, programs, agents), the builder, the package installer, themes and the CLI. Nothing generic lives here: the library code, its templates and its CLAUDE.md pieces are in the shizuku repo. What stays here is eleonora-specific: the entry point, the personal data, install and release.
 
-- `main.go`: the entry point (one `package main` at the repo root, no `internal/` or `cmd/`). It runs the builder from `profiles.go` and adds the `update` command. The binary is named `shizuku` (`install.sh`, `pkg.SelfUpdate` and the release asset names depend on it).
+- `main.go`: the entry point (one `package main` at the repo root, no `internal/` or `cmd/`). It runs the builder from `profiles.go` and adds the `update` command. `update` runs `go install github.com/eleonorayaya/dotfiles@latest`, or `pkg.SelfUpdate` when Go is not on `PATH`. The CLI calls itself `dotfiles`, the name `go install` gives the binary; `newCommand()` overrides the library's help text. The released binary is named `shizuku` (`install.sh`, `pkg.SelfUpdate` and the release asset names depend on it).
 - `profiles.go`: registers the apps per profile (base, `coder`, `desktop`, `work`, `personal`) and holds the differences between them.
 - One file per app, named after it (`aerospace.go`, `claude.go`, `opencode.go`, `git.go`, `terminal.go`, `rex.go`, `k9s.go`, `sketchybar.go`, `helix.go`, `glow.go`, `fastfetch.go`, `wallpaper.go`): the personal values passed to that library app through its typed `Options`. `claude.go` also holds the MCP servers, the shared deny list and the pill-footer mod; `automode.go` the auto mode rules.
 - `assets/`: wallpapers, the fastfetch logo and `claude-global.md`, embedded in the binary.
@@ -31,7 +31,7 @@ No profile but `work` runs a utena server: `work` runs one as a LaunchAgent on S
 
 `claudeOptions()`, `personalClaudeOptions()` and `coderClaudeOptions()` feed the `claude` app; `mcpServers()` uses `${VAR}` placeholders for secrets and only `personalClaudeOptions()` sets it, so those servers are on in personal sessions only. Never put a token or a host in this data.
 
-`AgentConfig.SafeBashCommands` (set by library apps) and the permission lists (`deniedBashCommands` in `claude.go`, used by both Claude and OpenCode, and `automode.go`) are permission decisions: adding one is reviewed through the pinned tests (`automode_test.go`, `claude_test.go`, `opencode_test.go`), the only tests this repo keeps.
+`AgentConfig.SafeBashCommands` (set by library apps) and the permission lists (`deniedBashCommands` in `claude.go`, used by both Claude and OpenCode, and `automode.go`) are permission decisions: adding one is reviewed through the pinned tests (`automode_test.go`, `claude_test.go`, `opencode_test.go`), the only tests this repo keeps besides the help text one (`main_test.go`).
 
 ## Releases
 
