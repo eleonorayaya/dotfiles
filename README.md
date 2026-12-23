@@ -1,6 +1,6 @@
 # Dotfiles
 
-Eleonora's dotfiles. The tool that generates and syncs them is [shizuku](https://github.com/mole-squad/shizuku), a Go library; this repo is its consumer: it picks the apps, supplies the personal data, and builds the `shizuku` binary.
+Eleonora's dotfiles. The tool that generates and syncs them is [shizuku](https://github.com/mole-squad/shizuku), a Go library; this repo is its consumer: it picks the apps, supplies the personal data, and builds the CLI. `go install` names the binary `dotfiles`; the release assets and `task build` name it `shizuku`.
 
 ## Layout
 
@@ -36,6 +36,6 @@ curl -fsSL https://github.com/eleonorayaya/dotfiles/releases/latest/download/shi
 ~/.local/bin/shizuku install && ~/.local/bin/shizuku sync
 ```
 
-Update later with `shizuku update` (downloads the latest release when there is no source checkout), and upgrade installed packages with `shizuku upgrade`.
+Update later with `shizuku update` (without Go on `PATH` it downloads the latest release over the running binary; with Go it runs `go install github.com/eleonorayaya/dotfiles@latest`, which writes a separate `dotfiles` binary to Go's bin directory), and upgrade installed packages with `shizuku upgrade`.
 
 On a desktop, set a profile: `shizuku config set profile personal` (or `work`). Both extend the `desktop` profile.
