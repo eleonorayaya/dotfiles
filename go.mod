@@ -6,7 +6,7 @@ go 1.27.5
 retract [v0.0.0, v0.1.91]
 
 require (
-	github.com/mole-squad/shizuku v0.1.1
+	github.com/mole-squad/shizuku v0.1.2
 	github.com/spf13/cobra v1.10.2
 )
 
